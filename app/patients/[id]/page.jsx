@@ -252,17 +252,11 @@ function VisitCard({ visit, onUpdate, onDelete, patientId, patientName, linkedIn
           )
         )}
 
-        {/* Payment badge */}
-        {linkedInvoice && (
-          <span className={`flex-shrink-0 hidden sm:inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-lg border ${
-            linkedInvoice.status === 'paid'
-              ? 'bg-emerald-50 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-400 border-emerald-100 dark:border-emerald-800'
-              : 'bg-yellow-50 dark:bg-yellow-900/30 text-yellow-700 dark:text-yellow-400 border-yellow-100 dark:border-yellow-800'
-          }`}>
+        {/* Payment badge — only while money is still due; paid visits show nothing */}
+        {linkedInvoice && linkedInvoice.status !== 'paid' && linkedInvoice.status !== 'cancelled' && (
+          <span className="flex-shrink-0 inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-lg border bg-yellow-50 dark:bg-yellow-900/30 text-yellow-700 dark:text-yellow-400 border-yellow-100 dark:border-yellow-800">
             {formatCurrency(linkedInvoice.total)}
-            {linkedInvoice.status === 'paid'
-              ? <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M5 13l4 4L19 7"/></svg>
-              : <span className="opacity-60 font-normal">due</span>}
+            <span className="opacity-60 font-normal">due</span>
           </span>
         )}
 
@@ -358,32 +352,6 @@ function VisitCard({ visit, onUpdate, onDelete, patientId, patientName, linkedIn
           )}
 
           <Field label="Notes" value={visit.notes} />
-
-          {linkedInvoice && (
-            <div className={`rounded-xl px-4 py-3 border flex items-center justify-between ${
-              linkedInvoice.status === 'paid'
-                ? 'bg-green-50 dark:bg-green-900/20 border-green-200 dark:border-green-700'
-                : 'bg-yellow-50 dark:bg-yellow-900/20 border-yellow-200 dark:border-yellow-700'
-            }`}>
-              <div>
-                <p className="text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wide mb-0.5">Payment</p>
-                <p className="text-sm font-semibold text-gray-800 dark:text-gray-200">
-                  {linkedInvoice.invoiceNumber}
-                  {linkedInvoice.paymentMethod && (
-                    <span className="text-xs font-normal text-gray-500 dark:text-gray-400 ml-2 capitalize">
-                      via {linkedInvoice.paymentMethod.replace('_', ' ')}
-                    </span>
-                  )}
-                </p>
-              </div>
-              <div className="text-right">
-                <p className={`text-lg font-bold ${linkedInvoice.status === 'paid' ? 'text-green-700 dark:text-green-400' : 'text-yellow-700 dark:text-yellow-400'}`}>
-                  {formatCurrency(linkedInvoice.total)}
-                </p>
-                <Badge label={linkedInvoice.status} color={linkedInvoice.status === 'paid' ? 'green' : 'yellow'} />
-              </div>
-            </div>
-          )}
         </div>
       )}
 

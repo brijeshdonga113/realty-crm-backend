@@ -131,6 +131,7 @@ export default function Sidebar({ unreadCount = 0, appointmentUnreadCount = 0, o
   const { doctor, logout, isReceptionist, org, activeBranch, switchBranch, baseDoctor, managedDoctors, activeManagedDoctor, switchManagedDoctor } = useAuth()
   const searchParams   = useSearchParams()
   const todayRevenue   = useTodayRevenue(doctor)
+  const [showRevenue, setShowRevenue] = useState(false)
   const [branchOpen,   setBranchOpen]  = useState(false)
   const [managedOpen,  setManagedOpen] = useState(false)
   const [branchErr,    setBranchErr]   = useState('')
@@ -385,7 +386,19 @@ export default function Sidebar({ unreadCount = 0, appointmentUnreadCount = 0, o
                     : baseDoctor?.clinicRole === 'clinic_admin'
                       ? <span className="text-amber-400 font-semibold">Clinic Admin</span>
                       : todayRevenue !== null
-                        ? <>Today: <span className="text-green-400 font-semibold">{fmtCurrencyLib(todayRevenue, doctor?.currency ?? 'INR')}</span></>
+                        ? <>Today:{' '}
+                            {/* Blurred until clicked; the sidebar remounts on each page, so it hides again on navigation */}
+                            <span
+                              role="button"
+                              tabIndex={0}
+                              title={showRevenue ? 'Hide' : 'Click to show today\'s collection'}
+                              onClick={e => { e.preventDefault(); e.stopPropagation(); setShowRevenue(v => !v) }}
+                              onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); setShowRevenue(v => !v) } }}
+                              className={`text-green-400 font-semibold cursor-pointer transition-[filter] ${showRevenue ? '' : 'blur-sm select-none'}`}
+                            >
+                              {fmtCurrencyLib(todayRevenue, doctor?.currency ?? 'INR')}
+                            </span>
+                          </>
                         : <span className="capitalize">{footerDoctor?.specialization?.replace(/_/g, ' ')}</span>
                   }
                 </p>
