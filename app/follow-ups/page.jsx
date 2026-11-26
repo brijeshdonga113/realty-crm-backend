@@ -6,8 +6,7 @@ import { useFollowUps } from '@/hooks/useFollowUps'
 import { usePatients } from '@/hooks/usePatients'
 import { useAuth } from '@/context/AuthContext'
 import { usePreferences } from '@/hooks/usePreferences'
-import { buildWAUrl } from '@/lib/whatsapp'
-import { formatDate as fmtDateLib } from '@/lib/preferences'
+import { buildWAUrl, buildFollowUpWhatsAppMessage } from '@/lib/whatsapp'
 import { formatTime } from '@/lib/booking'
 import { AddReminderModal } from '@/components/AddReminderModal'
 
@@ -26,26 +25,7 @@ function daysBetween(dateStr) {
 }
 
 function sendWhatsApp(entry, doctor, templateKey) {
-  const templates = doctor?.waTemplates ?? {}
-
-  const defaults = {
-    followup:   'Hello {name},\n\nThis is a reminder that your follow-up at {clinic} is scheduled on *{date}*.\n\nPlease let us know if you need to reschedule.\n\nThank you!',
-    tomorrow:   'Hello {name},\n\nJust a reminder — your follow-up at {clinic} is *tomorrow, {date}*.\n\nWe look forward to seeing you!\n\nThank you!',
-    today:      'Hello {name},\n\nYour follow-up at {clinic} is *today*. Please visit us at your earliest convenience.\n\nThank you!',
-    missed:     'Hello {name},\n\nWe noticed your follow-up scheduled on *{date}* was {days} day(s) ago. Please visit us at {clinic} soon.\n\nYour health is our priority. Thank you!',
-  }
-  const tmpl = templates[templateKey]?.template || defaults[templateKey] || defaults.followup
-  const clinicName = doctor?.clinicName || 'our clinic'
-  const diff = daysBetween(entry.dueDate || entry.followUpDate)
-  const waFmt = templates.dateFormat || 'DD/MM/YYYY'
-  const msg = tmpl
-    .replace(/\{name\}/g, entry.patientName || 'Patient')
-    .replace(/\{clinic\}/g, clinicName)
-    .replace(/\{date\}/g,  fmtDateLib(entry.dueDate || entry.followUpDate || '', waFmt))
-    .replace(/\{time\}/g,  entry.dueTime || '')
-    .replace(/\{days\}/g,  String(Math.abs(diff)))
-
-  window.open(buildWAUrl(entry.phone || '', msg), '_blank')
+  window.open(buildWAUrl(entry.phone || '', buildFollowUpWhatsAppMessage(entry, doctor, templateKey)), '_blank')
 }
 
 function FollowUpRow({ entry, router, doctor, onMarkDone }) {

@@ -28,10 +28,16 @@ export function useFollowUps() {
     return updated
   }, [])
 
+  const update = useCallback(async (id, patch) => {
+    const updated = await followupService.update(id, patch)
+    if (updated) setFollowups(prev => prev.map(f => f.id === id ? updated : f))
+    return updated
+  }, [])
+
   const remove = useCallback(async (id) => {
     await followupService.remove(id)
     setFollowups(prev => prev.filter(f => f.id !== id))
   }, [])
 
-  return { followups, loading, add, markDone, remove }
+  return { followups, loading, add, markDone, update, remove }
 }

@@ -7,6 +7,7 @@ import Sidebar from '@/components/Sidebar'
 import { useNotifications } from '@/hooks/useNotifications'
 import { ChatWidget } from '@/components/chat/ChatWidget'
 import { GlobalSearch } from '@/components/ui/GlobalSearch'
+import { ReminderAlerts } from '@/components/ReminderAlerts'
 
 function ThemeToggle() {
   const { dark, toggle } = useTheme()
@@ -127,6 +128,7 @@ export function AppLayout({ children, title, action }) {
         </div>
       </main>
       <ChatWidget />
+      <ReminderAlerts />
     </div>
   )
 }
