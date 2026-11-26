@@ -1,5 +1,5 @@
 'use client'
-import { useState, useEffect, useMemo } from 'react'
+import { useState, useEffect, useMemo, Suspense } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { AppLayout } from '@/components/layout/AppLayout'
 import { useAuth } from '@/context/AuthContext'
@@ -1378,7 +1378,7 @@ function ClinicDrawer({ uid, onClose, onUpdated, allDoctors = [] }) {
 
 // ── Page ──────────────────────────────────────────────────────────────────────
 
-export default function AdminPage() {
+function AdminPageInner() {
   const { doctor, updateProfile, loading: authLoading } = useAuth()
   const router       = useRouter()
   const searchParams = useSearchParams()
@@ -1941,5 +1941,14 @@ export default function AdminPage() {
       )}
 
     </AppLayout>
+  )
+}
+
+// useSearchParams needs a Suspense boundary so the page can be prerendered.
+export default function AdminPage() {
+  return (
+    <Suspense>
+      <AdminPageInner />
+    </Suspense>
   )
 }

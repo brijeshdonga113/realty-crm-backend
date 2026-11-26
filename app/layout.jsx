@@ -7,10 +7,6 @@ import { getThemeScript } from '@/lib/themes'
 import { Analytics } from '@vercel/analytics/next'
 import { SpeedInsights } from '@vercel/speed-insights/next'
 
-// Prevent Next.js from statically prerendering any page — all pages depend on
-// client-side Firebase auth which is unavailable at build time.
-export const dynamic = 'force-dynamic'
-
 export const metadata = {
   title: 'Cliniwayz',
   description: 'Cliniwayz — clinic management for doctors. Patient records, appointments, billing, and WhatsApp reminders in one place.',
