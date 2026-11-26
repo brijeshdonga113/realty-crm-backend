@@ -64,6 +64,11 @@ export const billingService = {
     const invoice = createInvoice({ ...data, invoiceNumber, createdBy, patientPhone })
     const saved = await dataStore.create(COLLECTION, invoice)
 
+    // Update stock here, not in each page, so every way of creating a bill
+    // (New Bill, Record Visit, …) keeps inventory in sync. Failures are logged
+    // and never block the bill itself.
+    try { await inventoryService.applyInvoiceLines(invoice.lineItems, 1) } catch (e) { console.error(e) }
+
     return saved
   },
 
@@ -121,15 +126,10 @@ export const billingService = {
   },
 
   async remove(id) {
-    // Restore inventory stock for any medicine line items on this invoice
+    // Undo this invoice's stock effect (refund lines are reversed correctly too)
     try {
       const invoice = await dataStore.getById(COLLECTION, id)
-      const medicineItems = (invoice?.lineItems ?? []).filter(li => li.inventoryItemId && li.quantity > 0)
-      if (medicineItems.length > 0) {
-        await Promise.allSettled(
-          medicineItems.map(li => inventoryService.adjustQty(li.inventoryItemId, +li.quantity))
-        )
-      }
+      await inventoryService.applyInvoiceLines(invoice?.lineItems, -1)
     } catch {}
     return dataStore.remove(COLLECTION, id)
   },

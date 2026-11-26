@@ -8,7 +8,7 @@ import { useRequireModuleAccess } from '@/hooks/useRequireModuleAccess'
 import { useInventory } from '@/hooks/useInventory'
 import { createLineItem, PAYMENT_METHODS, COLLECTED_BY_OPTIONS } from '@/models/Invoice'
 import { billingService } from '@/services/billingService'
-import { inventoryService } from '@/services/inventoryService'
+import { inventoryService, invoiceLineStockEffect } from '@/services/inventoryService'
 import { usePreferences } from '@/hooks/usePreferences'
 import AutoTextarea from '@/components/ui/AutoTextarea'
 import ServiceSuggest from '@/components/ui/ServiceSuggest'
@@ -26,13 +26,8 @@ function StockBadge({ invItem, qty }) {
   return <p className="text-xs text-gray-400 dark:text-gray-500 mt-1">{available} {unit} in stock</p>
 }
 
-// Net inventory effect of a medicine line item as currently entered.
-// A negative unit price marks a refund/return line — it restores stock
-// instead of deducting it.
-function lineEffect(item) {
-  if (!item?.inventoryItemId || !(item.quantity > 0)) return 0
-  return item.unitPrice < 0 ? +item.quantity : -item.quantity
-}
+// Net inventory effect of a line — shared with create/delete so all three agree.
+const lineEffect = invoiceLineStockEffect
 
 function EditInvoiceForm() {
   useRequireModuleAccess('billing')
