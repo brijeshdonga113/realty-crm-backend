@@ -10,7 +10,7 @@ import { useInventory } from '@/hooks/useInventory'
 import { useBilling } from '@/hooks/useBilling'
 import { useExpenses } from '@/hooks/useExpenses'
 import { useRequireModuleAccess } from '@/hooks/useRequireModuleAccess'
-import { EXPENSE_CATEGORIES } from '@/app/expenses/page'
+import { EXPENSE_CATEGORIES } from '@/models/Expense'
 
 // ─── Shared helpers ────────────────────────────────────────────────────────────
 

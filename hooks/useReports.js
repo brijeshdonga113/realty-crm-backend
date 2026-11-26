@@ -1,7 +1,6 @@
 'use client'
 import { useState, useEffect, useRef, useCallback } from 'react'
 import { dataStore } from '@/lib/dataStore'
-import { visitService } from '@/services/visitService'
 import { useAuth } from '@/context/AuthContext'
 import { getReferralSources, buildLabelMap } from '@/lib/referralSources'
 
@@ -168,27 +167,26 @@ export function useReports() {
     ready.current = { patients: false, appointments: false, invoices: false, followups: false, visits: false }
     live.current  = { patients: [], appointments: [], invoices: [], followups: [], visits: [] }
 
-    // One-time fetches, not live subscriptions — several of these stats (total
+    // One-time reads, not live subscriptions — several of these stats (total
     // revenue, total patients, overdue follow-ups) are genuine all-time totals
     // that can't be date-windowed without becoming wrong, so the collections
     // have to be read in full. Keeping them live would mean re-reading each
     // one whenever *anyone* in the clinic writes to it, for as long as this
-    // tab stays open — reading once per visit instead bounds the cost to that
-    // visit. Stats refresh again next time the page is opened/navigated to.
-    const load = (collection) =>
-      dataStore.getAll(collection).then(d => recompute(collection, d)).catch(err => {
-        console.error(`Failed to load ${collection} for reports:`, err)
-        recompute(collection, [])
-      })
+    // tab stays open. loadOnce paints from the local cache immediately, then
+    // refreshes once from the server and stops listening.
+    const onFail = (collection) => (err) => {
+      console.error(`Failed to load ${collection} for reports:`, err)
+      recompute(collection, [])
+    }
+    const byVisitDateDesc = (a, b) => new Date(b.visitDate) - new Date(a.visitDate)
 
-    visitService.getAll().then(d => recompute('visits', d)).catch(err => {
-      console.error('Failed to load visits for reports:', err)
-      recompute('visits', [])
-    })
-    load('patients')
-    load('appointments')
-    load('invoices')
-    load('followups')
+    const unsubs = [
+      dataStore.loadOnceGroup('visits', d => recompute('visits', d.sort(byVisitDateDesc)), onFail('visits')),
+      ...['patients', 'appointments', 'invoices', 'followups'].map(c =>
+        dataStore.loadOnce(c, d => recompute(c, d), onFail(c))
+      ),
+    ]
+    return () => unsubs.forEach(u => u())
   }, [doctor, recompute])
 
   return { stats, monthlyRevenue, yearlyRevenue, patientGrowth, referralBreakdown, rawInvoices, rawPatients, rawAppointments, rawVisits, rawFollowups, loading }
