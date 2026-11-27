@@ -7,6 +7,7 @@ import { usePatients } from '@/hooks/usePatients'
 import { useAuth } from '@/context/AuthContext'
 import { usePreferences } from '@/hooks/usePreferences'
 import { buildWAUrl, buildFollowUpWhatsAppMessage } from '@/lib/whatsapp'
+import { isGeneralReminder } from '@/lib/reminders'
 import { formatTime } from '@/lib/booking'
 import { AddReminderModal } from '@/components/AddReminderModal'
 
@@ -197,8 +198,9 @@ export default function FollowUpsPage() {
   // (visitService.create writes to followupService with visitId set)
   // No collectionGroup query needed — avoids the Firestore index requirement
   const allEntries = useMemo(() => {
+    // General reminders (no patient) live only in Tasks
     return followups
-      .filter(f => f.status === 'pending')
+      .filter(f => f.status === 'pending' && !isGeneralReminder(f))
       .map(f => ({
         id:          f.id,
         patientId:   f.patientId,

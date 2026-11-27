@@ -14,8 +14,9 @@ import { AddReminderModal } from '@/components/AddReminderModal'
 import { localDateStr } from '@/lib/preferences'
 import { formatTime } from '@/lib/booking'
 import { dataStore } from '@/lib/dataStore'
-import { buildWAUrl, buildFollowUpWhatsAppMessage } from '@/lib/whatsapp'
-import { isPersonalReminder, isSnoozed, snoozePatch, SNOOZE_OPTIONS } from '@/lib/reminders'
+import { isGeneralReminder } from '@/lib/reminders'
+import { useTasks } from '@/hooks/useTasks'
+import { TasksPanel } from '@/components/tasks/TasksPanel'
 
 function sortTime(t) {
   if (!t) return '99:99'
@@ -116,40 +117,13 @@ function StatCard({ label, value, sub, color, icon, href }) {
   )
 }
 
-const TASK_COLOR = {
-  red:    'bg-red-100 dark:bg-red-900/40 text-red-700 dark:text-red-300',
-  orange: 'bg-orange-100 dark:bg-orange-900/40 text-orange-700 dark:text-orange-300',
-  green:  'bg-green-100 dark:bg-green-900/40 text-green-700 dark:text-green-300',
-}
-
-// A Tasks row wraps its actions under the text on narrow screens.
-function TaskRow({ color = 'orange', icon, title, sub, onTitleClick, children }) {
-  return (
-    <div className="px-4 sm:px-6 py-3.5 flex flex-wrap items-center gap-x-4 gap-y-2">
-      <div className="flex items-center gap-3 flex-1 min-w-[12rem]">
-        <div className={`w-9 h-9 rounded-full flex items-center justify-center flex-shrink-0 ${TASK_COLOR[color] || TASK_COLOR.orange}`}>
-          <span className="text-sm">{icon}</span>
-        </div>
-        <div className="min-w-0">
-          {onTitleClick
-            ? <button onClick={onTitleClick} className="text-sm font-semibold text-gray-900 dark:text-white truncate hover:text-primary-600 dark:hover:text-primary-400 text-left block max-w-full">{title}</button>
-            : <p className="text-sm font-semibold text-gray-900 dark:text-white truncate">{title}</p>}
-          {sub && <p className="text-xs text-gray-500 dark:text-gray-400 truncate">{sub}</p>}
-        </div>
-      </div>
-      <div className="flex items-center gap-1.5 flex-wrap ml-12 sm:ml-0">{children}</div>
-    </div>
-  )
-}
-
-const TASK_BTN = 'text-xs font-semibold px-2 py-1 rounded-lg transition-colors whitespace-nowrap disabled:opacity-50'
-
 export default function DashboardPage() {
   const { doctor, isReceptionist, activeBranch, activeManagedDoctor } = useAuth()
   const router = useRouter()
   const { formatCurrency, formatDate } = usePreferences()
   const { update: updateAppt } = useAppointments()
-  const { add: addFollowUp, markDone: markReminderDone, update: updateFollowUp, followups: liveFollowups } = useFollowUps()
+  const { add: addFollowUp, followups: liveFollowups } = useFollowUps()
+  const tasks = useTasks()
   const { success: toastSuccess } = useToast()
   const [markingDone, setMarkingDone] = useState(null)
   const [reminderOpen, setReminderOpen] = useState(false)
@@ -196,8 +170,8 @@ export default function DashboardPage() {
   const todayVisits       = useMemo(() => (visits || []).filter(v =>
     v.status !== 'draft' && String(v.visitDate || '').slice(0, 10) === todayStr
   ), [visits, todayStr])
-  const tomorrowFollowups = useMemo(() => liveFollowups.filter(f => f.dueDate === tomorrowStr && f.status === 'pending'), [liveFollowups, tomorrowStr])
-  const twoDayFollowups   = useMemo(() => liveFollowups.filter(f => f.dueDate === twoDaysStr  && f.status === 'pending'), [liveFollowups, twoDaysStr])
+  const tomorrowFollowups = useMemo(() => liveFollowups.filter(f => f.dueDate === tomorrowStr && f.status === 'pending' && !isGeneralReminder(f)), [liveFollowups, tomorrowStr])
+  const twoDayFollowups   = useMemo(() => liveFollowups.filter(f => f.dueDate === twoDaysStr  && f.status === 'pending' && !isGeneralReminder(f)), [liveFollowups, twoDaysStr])
   // Today's Patients: only people who are actually booked or already seen.
   // Expected follow-ups and reminders moved to the Tasks tab.
   const todaySchedule     = useMemo(() => {
@@ -212,38 +186,7 @@ export default function DashboardPage() {
 
   // ─── Tasks ────────────────────────────────────────────────────────────────
   const [scheduleTab, setScheduleTab] = useState('patients') // 'patients' | 'tasks'
-  const [taskBusy, setTaskBusy]       = useState(null)
-  const phoneByPatient = useMemo(() => {
-    const m = {}
-    ;(patients || []).forEach(p => { m[p.id] = p.phone || '' })
-    return m
-  }, [patients])
-  // Own reminders due today or earlier (overdue first), then by time
-  const reminderTasks = useMemo(() => liveFollowups
-    .filter(f => f.status === 'pending' && isPersonalReminder(f) && f.dueDate && f.dueDate <= todayStr)
-    .sort((a, b) => (a.dueDate || '').localeCompare(b.dueDate || '') || sortTime(a.dueTime).localeCompare(sortTime(b.dueTime))),
-  [liveFollowups, todayStr])
-  // Patients to message: visit follow-ups due today or tomorrow not yet messaged
-  const messageTasks = useMemo(() => liveFollowups
-    .filter(f => f.status === 'pending' && !isPersonalReminder(f) && !f.messageSentAt
-      && (f.dueDate === todayStr || f.dueDate === tomorrowStr))
-    .sort((a, b) => (a.dueDate || '').localeCompare(b.dueDate || '') || sortTime(a.dueTime).localeCompare(sortTime(b.dueTime))),
-  [liveFollowups, todayStr, tomorrowStr])
-  const taskCount = reminderTasks.length + messageTasks.length
-
-  const runTask = async (id, fn) => {
-    setTaskBusy(id)
-    try { await fn() } catch (e) { console.error(e) } finally { setTaskBusy(null) }
-  }
-  const sendFollowUpMessage = (f) => {
-    const key = f.dueDate === todayStr ? 'today' : 'tomorrow'
-    const phone = phoneByPatient[f.patientId] || f.phone || ''
-    window.open(buildWAUrl(phone, buildFollowUpWhatsAppMessage(f, doctor, key)), '_blank')
-    runTask(f.id, () => updateFollowUp(f.id, { messageSentAt: new Date().toISOString() }))
-  }
-  const markMessageSent = (f) => runTask(f.id, () => updateFollowUp(f.id, { messageSentAt: new Date().toISOString() }))
-  const snoozeReminder  = (f, minutes) => runTask(f.id, () => updateFollowUp(f.id, snoozePatch(f, minutes)))
-  const completeReminder = (f) => runTask(f.id, () => markReminderDone(f.id))
+  const taskCount = tasks.count
 
   const specLabel = SPECIALIZATION_LABELS[doctor?.specialization] ?? doctor?.specialization
 
@@ -349,70 +292,7 @@ export default function DashboardPage() {
   }
 
   function renderTasks() {
-    if (taskCount === 0) {
-      return (
-        <div className="px-6 py-10 text-center">
-          <p className="text-sm font-medium text-gray-600 dark:text-gray-400">All caught up</p>
-          <p className="text-xs text-gray-400 dark:text-gray-500 mt-1">Your reminders and follow-up messages to send show here.</p>
-          <button onClick={openReminder} className="mt-3 text-sm text-orange-600 dark:text-orange-400 hover:underline font-medium">Add Reminder</button>
-        </div>
-      )
-    }
-    const now = new Date()
-    const canEdit = !doctor?.viewOnly
-    return (
-      <div className="divide-y divide-gray-50 dark:divide-gray-700">
-        {messageTasks.length > 0 && (
-          <p className="px-4 sm:px-6 pt-3 pb-1 text-[11px] font-semibold uppercase tracking-wide text-gray-400 dark:text-gray-500">Send follow-up message</p>
-        )}
-        {messageTasks.map(f => (
-          <TaskRow key={`msg-${f.id}`} color="green" icon="💬"
-            title={f.patientName || 'Patient'}
-            sub={`Follow-up ${f.dueDate === todayStr ? 'today' : 'tomorrow'}${f.dueTime ? ` at ${formatTime(f.dueTime)}` : ''}${f.note ? ` · ${f.note}` : ''}`}
-            onTitleClick={f.patientId ? () => router.push(`/patients/${f.patientId}`) : undefined}>
-            <button onClick={() => sendFollowUpMessage(f)} disabled={!canEdit || taskBusy === f.id}
-              className={`${TASK_BTN} text-white bg-green-600 hover:bg-green-700`}>
-              WhatsApp
-            </button>
-            <button onClick={() => markMessageSent(f)} disabled={!canEdit || taskBusy === f.id} title="Already messaged — remove from Tasks"
-              className={`${TASK_BTN} text-teal-600 dark:text-teal-400 bg-teal-50 dark:bg-teal-900/20 hover:bg-teal-100 dark:hover:bg-teal-900/40`}>
-              ✓ Sent
-            </button>
-          </TaskRow>
-        ))}
-
-        {reminderTasks.length > 0 && (
-          <p className="px-4 sm:px-6 pt-3 pb-1 text-[11px] font-semibold uppercase tracking-wide text-gray-400 dark:text-gray-500">My reminders</p>
-        )}
-        {reminderTasks.map(f => {
-          const overdue = f.dueDate < todayStr
-          const snoozed = isSnoozed(f, now)
-          const when = snoozed
-            ? `Snoozed until ${new Date(f.snoozedUntil).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}`
-            : overdue
-              ? `Overdue · ${formatDate(f.dueDate)}${f.dueTime ? ` ${formatTime(f.dueTime)}` : ''}`
-              : f.dueTime ? `Today at ${formatTime(f.dueTime)}` : 'Today'
-          return (
-            <TaskRow key={`rem-${f.id}`} color={overdue ? 'red' : 'orange'} icon="⏰"
-              title={f.note || 'Reminder'}
-              sub={[f.patientName, when].filter(Boolean).join(' · ')}
-              onTitleClick={f.patientId ? () => router.push(`/patients/${f.patientId}`) : undefined}>
-              {SNOOZE_OPTIONS.map(o => (
-                <button key={o.value} onClick={() => snoozeReminder(f, o.value)} disabled={!canEdit || taskBusy === f.id}
-                  title={`Remind me ${o.value === 'tomorrow' ? 'tomorrow' : `in ${o.label}`}`}
-                  className={`${TASK_BTN} text-gray-600 dark:text-gray-300 bg-gray-100 dark:bg-gray-700 hover:bg-gray-200 dark:hover:bg-gray-600`}>
-                  {o.label}
-                </button>
-              ))}
-              <button onClick={() => completeReminder(f)} disabled={!canEdit || taskBusy === f.id}
-                className={`${TASK_BTN} text-teal-600 dark:text-teal-400 bg-teal-50 dark:bg-teal-900/20 hover:bg-teal-100 dark:hover:bg-teal-900/40`}>
-                ✓ Done
-              </button>
-            </TaskRow>
-          )
-        })}
-      </div>
-    )
+    return <TasksPanel tasks={tasks} />
   }
 
   function renderAppointments() {
@@ -438,9 +318,7 @@ export default function DashboardPage() {
             </div>
             <div className="flex items-center gap-3">
               <button onClick={openReminder} className="text-sm text-orange-600 dark:text-orange-400 hover:underline font-medium">Add reminder</button>
-              {scheduleTab === 'patients' && (
-                <button onClick={() => router.push('/appointments')} className="text-sm text-primary-600 dark:text-primary-400 hover:underline font-medium">View all</button>
-              )}
+              <button onClick={() => router.push(scheduleTab === 'tasks' ? '/tasks' : '/appointments')} className="text-sm text-primary-600 dark:text-primary-400 hover:underline font-medium">View all</button>
             </div>
           </div>
           {scheduleTab === 'tasks' ? renderTasks() : todaySchedule.length === 0 ? (

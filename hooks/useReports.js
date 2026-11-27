@@ -62,7 +62,8 @@ function computeStats({ patients, appointments, invoices, followups, visits }) {
   // pending ones and, worse, never excluded follow-ups already marked done —
   // since visits are never retroactively cleared — so every past follow-up
   // date on any visit stayed "overdue" forever.
-  const pendingFU = followups.filter(f => f.status === 'pending')
+  // General reminders (no patient, no visit) aren't patient follow-ups
+  const pendingFU = followups.filter(f => f.status === 'pending' && (f.visitId || f.patientId))
   const allDates = pendingFU.map(f => f.dueDate)
   const followupStats = {
     todayCount:    allDates.filter(d => d === today).length,

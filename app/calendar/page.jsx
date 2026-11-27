@@ -159,7 +159,8 @@ export default function CalendarPage() {
     }
 
     if (filter === 'all' || filter === 'follow_ups') {
-      followups.filter(f => f.status === 'pending').forEach(f => {
+      // General reminders (no patient) live only in Tasks
+      followups.filter(f => f.status === 'pending' && (f.visitId || f.patientId)).forEach(f => {
         addEv(f.dueDate, { id: f.id, patientId: f.patientId, patientName: f.patientName, time: f.dueTime || '', note: f.note, status: f.status, _kind: 'followup' })
       })
       // Only show visit follow-ups that don't already have a followups collection record

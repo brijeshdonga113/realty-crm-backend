@@ -25,12 +25,28 @@ function defaultDueTime() {
   return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
 }
 
+// Add or edit a reminder. Patient is optional — leave it empty for general
+// reminders (clinic, staff, anything). Pass `reminder` to edit an existing one.
+function inMinutes(m) {
+  const d = new Date(Date.now() + m * 60000)
+  return {
+    date: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`,
+    time: `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`,
+  }
+}
+
+const SOON_PRESETS = [
+  { label: 'In 30 min', minutes: 30 },
+  { label: 'In 1 hour', minutes: 60 },
+]
+
 export function AddReminderModal({
   open,
   onClose,
   patients = [],
   onSave,
   viewOnly = false,
+  reminder = null,
 }) {
   const { formatDate } = usePreferences()
   const [patientQuery, setPatientQuery] = useState('')
@@ -44,13 +60,13 @@ export function AddReminderModal({
   useEffect(() => {
     if (!open) return
     setPatientQuery('')
-    setPatientId('')
-    setDueDate(localDateStr(1))
-    setDueTime(defaultDueTime())
-    setNote('')
+    setPatientId(reminder?.patientId || '')
+    setDueDate(reminder?.dueDate || localDateStr(0))
+    setDueTime(reminder?.dueTime || defaultDueTime())
+    setNote(reminder?.note || '')
     setError('')
     setSaving(false)
-  }, [open])
+  }, [open, reminder])
 
   const filteredPatients = useMemo(() => {
     const q = patientQuery.trim().toLowerCase()
@@ -70,16 +86,16 @@ export function AddReminderModal({
   const handleSave = async (e) => {
     e?.preventDefault()
     if (viewOnly) return
-    if (!patientId) { setError('Select a patient.'); return }
+    if (!note.trim()) { setError('Write what you want to be reminded about.'); return }
     if (!dueDate) { setError('Pick the day this reminder should appear.'); return }
     if (!dueTime) { setError('Pick a time for this reminder.'); return }
     setSaving(true)
     setError('')
     try {
       await onSave({
-        patientId,
-        patientName: selected ? `${selected.firstName} ${selected.lastName}`.trim() : '',
-        phone:       selected?.phone ?? '',
+        patientId:   patientId || '',
+        patientName: selected ? `${selected.firstName} ${selected.lastName}`.trim() : (patientId ? (reminder?.patientName || '') : ''),
+        phone:       selected?.phone ?? (patientId ? (reminder?.phone || '') : ''),
         dueDate,
         dueTime,
         note:        note.trim(),
@@ -93,21 +109,32 @@ export function AddReminderModal({
   }
 
   return (
-    <Modal open={open} onClose={onClose} title="Add Reminder" size="sm">
+    <Modal open={open} onClose={onClose} title={reminder ? 'Edit Reminder' : 'Add Reminder'} size="sm">
       <form onSubmit={handleSave} className="space-y-4">
         {error && (
           <p className="text-sm text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-900/20 border border-red-100 dark:border-red-800 rounded-lg px-3 py-2">{error}</p>
         )}
 
         <div>
-          <label className="form-label">Patient <span className="text-red-500">*</span></label>
+          <label className="form-label">Remind me to <span className="text-red-500">*</span></label>
+          <input
+            value={note}
+            onChange={e => setNote(e.target.value)}
+            placeholder="e.g. Prepare medicine, call supplier, pay staff salary…"
+            className="input-field"
+            autoFocus
+          />
+        </div>
+
+        <div>
+          <label className="form-label">Patient <span className="text-gray-400 font-normal">(optional — leave empty for a general reminder)</span></label>
           <input
             value={selected && !patientQuery ? `${selected.firstName} ${selected.lastName}` : patientQuery}
             onChange={e => { setPatientQuery(e.target.value); if (patientId) setPatientId('') }}
             placeholder="Search patient by name or phone…"
             className="input-field"
           />
-          {!patientId && (
+          {!patientId && patientQuery.trim() && (
             <div className="mt-1 max-h-40 overflow-y-auto border border-gray-200 dark:border-gray-600 rounded-xl bg-white dark:bg-gray-800">
               {filteredPatients.length === 0 ? (
                 <p className="px-3 py-2 text-sm text-gray-400">No matching patients</p>
@@ -124,14 +151,21 @@ export function AddReminderModal({
           {selected && (
             <button type="button" onClick={() => { setPatientId(''); setPatientQuery('') }}
               className="text-xs text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 mt-1">
-              Change patient
+              Remove patient
             </button>
           )}
         </div>
 
         <div>
-          <label className="form-label">Show on <span className="text-red-500">*</span></label>
+          <label className="form-label">When <span className="text-red-500">*</span></label>
           <div className="flex flex-wrap gap-1.5 mb-2">
+            {SOON_PRESETS.map(p => (
+              <button key={p.label} type="button"
+                onClick={() => { const t = inMinutes(p.minutes); setDueDate(t.date); setDueTime(t.time) }}
+                className="text-xs font-medium px-2.5 py-1 rounded-lg border border-gray-200 dark:border-gray-600 text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors">
+                {p.label}
+              </button>
+            ))}
             {PRESETS.map(p => {
               const value = localDateStr(p.days)
               const active = dueDate === value
@@ -148,28 +182,14 @@ export function AddReminderModal({
             })}
           </div>
           <div className="grid grid-cols-2 gap-2">
-            <input type="date" value={dueDate} min={today}
+            <input type="date" value={dueDate} min={reminder && reminder.dueDate < today ? reminder.dueDate : today}
               onChange={e => setDueDate(e.target.value)} className="input-field"/>
             <input type="time" value={dueTime}
               onChange={e => setDueTime(e.target.value)} className="input-field"/>
           </div>
-          {dueDate && (
-            <p className="text-xs text-gray-400 dark:text-gray-500 mt-1.5">
-              {dueDate === today
-                ? 'This reminder will appear on today\'s dashboard list with appointments.'
-                : `This reminder will appear on the dashboard with appointments on ${formatDate(dueDate)}.`}
-            </p>
-          )}
-        </div>
-
-        <div>
-          <label className="form-label">Note <span className="text-gray-400 font-normal">(optional)</span></label>
-          <input
-            value={note}
-            onChange={e => setNote(e.target.value)}
-            placeholder="e.g. Call about installment, review labs…"
-            className="input-field"
-          />
+          <p className="text-xs text-gray-400 dark:text-gray-500 mt-1.5">
+            Shows in Tasks {dueDate === today ? 'today' : `on ${formatDate(dueDate)}`} and pops up at {dueTime || 'the set time'} on any page while the app is open.
+          </p>
         </div>
 
         <div className="flex gap-3 pt-1">
@@ -185,7 +205,7 @@ export function AddReminderModal({
                 <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"/>
               </svg>
             )}
-            {saving ? 'Saving…' : 'Set Reminder'}
+            {saving ? 'Saving…' : reminder ? 'Save Changes' : 'Set Reminder'}
           </button>
         </div>
       </form>
