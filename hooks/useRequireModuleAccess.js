@@ -9,12 +9,14 @@ import { useAuth } from '@/context/AuthContext'
 //   useRequireModuleAccess('inventory')
 export function useRequireModuleAccess(moduleKey) {
   const router = useRouter()
-  const { doctor, isReceptionist, loading } = useAuth()
+  const { doctor, isReceptionist, authVerified } = useAuth()
 
   useEffect(() => {
-    if (loading) return
+    // Wait for the verified profile: the cached session may carry stale
+    // permissions (e.g. access granted since the last visit).
+    if (!authVerified) return
     if (isReceptionist && doctor?.permissions?.[moduleKey] !== true) {
       router.replace('/dashboard')
     }
-  }, [doctor, isReceptionist, loading, moduleKey, router])
+  }, [doctor, isReceptionist, authVerified, moduleKey, router])
 }

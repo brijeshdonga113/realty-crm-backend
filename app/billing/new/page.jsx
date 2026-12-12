@@ -8,7 +8,6 @@ import { useAuth } from '@/context/AuthContext'
 import { useRequireModuleAccess } from '@/hooks/useRequireModuleAccess'
 import { useInventory } from '@/hooks/useInventory'
 import { createLineItem, PAYMENT_METHODS, COLLECTED_BY_OPTIONS } from '@/models/Invoice'
-import { inventoryService } from '@/services/inventoryService'
 import { billingService } from '@/services/billingService'
 import { usePreferences } from '@/hooks/usePreferences'
 import AutoTextarea from '@/components/ui/AutoTextarea'
@@ -197,15 +196,7 @@ function NewInvoiceForm() {
           : { role: 'doctor', name: doctor ? `Dr. ${doctor.firstName} ${doctor.lastName}`.trim() : '', uid: doctor?.id ?? '' },
       }))
 
-      // Adjust inventory stock for medicine items (fire-and-forget on individual failures).
-      // A negative unit price marks a refund/return line — restore stock instead of deducting it.
-      const medicineItems = lineItems.filter(i => i.inventoryItemId && i.quantity > 0)
-      if (medicineItems.length) {
-        await Promise.allSettled(
-          medicineItems.map(i => inventoryService.adjustQty(i.inventoryItemId, i.unitPrice < 0 ? +i.quantity : -i.quantity))
-        )
-      }
-
+      // Stock is deducted inside billingService.create
       router.push('/billing')
     } catch (err) {
       setSaveError(err?.message || 'Failed to save invoice. Please try again.')

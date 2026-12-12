@@ -27,6 +27,8 @@ import { isHomeopathy, getIntakeSections } from '@/lib/patientIntakePresets'
 import { dataStore } from '@/lib/dataStore'
 import AutoTextarea from '@/components/ui/AutoTextarea'
 import RichTextEditor from '@/components/ui/RichTextEditor'
+import { usePatientPackagesFor } from '@/hooks/usePackages'
+import { PatientPackageStatus, PackageBadge } from '@/components/packages/PatientPackageStatus'
 
 const ACCENT_COLORS = ['border-l-blue-500','border-l-teal-500','border-l-green-500','border-l-purple-500','border-l-orange-500']
 
@@ -252,17 +254,11 @@ function VisitCard({ visit, onUpdate, onDelete, patientId, patientName, linkedIn
           )
         )}
 
-        {/* Payment badge */}
-        {linkedInvoice && (
-          <span className={`flex-shrink-0 hidden sm:inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-lg border ${
-            linkedInvoice.status === 'paid'
-              ? 'bg-emerald-50 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-400 border-emerald-100 dark:border-emerald-800'
-              : 'bg-yellow-50 dark:bg-yellow-900/30 text-yellow-700 dark:text-yellow-400 border-yellow-100 dark:border-yellow-800'
-          }`}>
+        {/* Payment badge — only while money is still due; paid visits show nothing */}
+        {linkedInvoice && linkedInvoice.status !== 'paid' && linkedInvoice.status !== 'cancelled' && (
+          <span className="flex-shrink-0 inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-lg border bg-yellow-50 dark:bg-yellow-900/30 text-yellow-700 dark:text-yellow-400 border-yellow-100 dark:border-yellow-800">
             {formatCurrency(linkedInvoice.total)}
-            {linkedInvoice.status === 'paid'
-              ? <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M5 13l4 4L19 7"/></svg>
-              : <span className="opacity-60 font-normal">due</span>}
+            <span className="opacity-60 font-normal">due</span>
           </span>
         )}
 
@@ -358,32 +354,6 @@ function VisitCard({ visit, onUpdate, onDelete, patientId, patientName, linkedIn
           )}
 
           <Field label="Notes" value={visit.notes} />
-
-          {linkedInvoice && (
-            <div className={`rounded-xl px-4 py-3 border flex items-center justify-between ${
-              linkedInvoice.status === 'paid'
-                ? 'bg-green-50 dark:bg-green-900/20 border-green-200 dark:border-green-700'
-                : 'bg-yellow-50 dark:bg-yellow-900/20 border-yellow-200 dark:border-yellow-700'
-            }`}>
-              <div>
-                <p className="text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wide mb-0.5">Payment</p>
-                <p className="text-sm font-semibold text-gray-800 dark:text-gray-200">
-                  {linkedInvoice.invoiceNumber}
-                  {linkedInvoice.paymentMethod && (
-                    <span className="text-xs font-normal text-gray-500 dark:text-gray-400 ml-2 capitalize">
-                      via {linkedInvoice.paymentMethod.replace('_', ' ')}
-                    </span>
-                  )}
-                </p>
-              </div>
-              <div className="text-right">
-                <p className={`text-lg font-bold ${linkedInvoice.status === 'paid' ? 'text-green-700 dark:text-green-400' : 'text-yellow-700 dark:text-yellow-400'}`}>
-                  {formatCurrency(linkedInvoice.total)}
-                </p>
-                <Badge label={linkedInvoice.status} color={linkedInvoice.status === 'paid' ? 'green' : 'yellow'} />
-              </div>
-            </div>
-          )}
         </div>
       )}
 
@@ -727,13 +697,13 @@ function PatientPrintView({ patient, visits, progressNotes, doctor, formatDate, 
                 {rows.map(([key, label]) => (
                   <tr key={key} style={{ borderBottom: '1px solid #f3f4f6' }}>
                     <td style={{ padding: '6px 8px', width: 140, fontWeight: 700, color: '#374151' }}>{label}</td>
-                    <td style={{ padding: '6px 8px' }}>{patient.generals[key]}</td>
+                    <td style={{ padding: '6px 8px', whiteSpace: 'pre-wrap' }}>{patient.generals[key]}</td>
                   </tr>
                 ))}
                 {customRows.map(field => (
                   <tr key={field.id} style={{ borderBottom: '1px solid #f3f4f6' }}>
                     <td style={{ padding: '6px 8px', width: 140, fontWeight: 700, color: '#374151' }}>{field.label}</td>
-                    <td style={{ padding: '6px 8px' }}>{field.value}</td>
+                    <td style={{ padding: '6px 8px', whiteSpace: 'pre-wrap' }}>{field.value}</td>
                   </tr>
                 ))}
               </tbody>
@@ -749,8 +719,8 @@ function PatientPrintView({ patient, visits, progressNotes, doctor, formatDate, 
             <SectionHeader title="Chief Complaints (C/o)"/>
             {patient.chiefComplaints.filter(c => c.complaint).map((row, i) => (
               <div key={i} style={{ marginBottom: 10, paddingLeft: 8, borderLeft: '3px solid #3b82f6' }}>
-                <div style={{ fontWeight: 600, fontSize: 13, marginBottom: 4 }}>{i + 1}. {row.complaint}</div>
-                <div style={{ display: 'flex', gap: 24, flexWrap: 'wrap', fontSize: 11, color: '#6b7280' }}>
+                <div style={{ fontWeight: 600, fontSize: 13, marginBottom: 4, whiteSpace: 'pre-wrap' }}>{i + 1}. {row.complaint}</div>
+                <div style={{ display: 'flex', gap: 24, flexWrap: 'wrap', fontSize: 11, color: '#6b7280', whiteSpace: 'pre-wrap' }}>
                   {row.location    && <span><b>Location:</b> {row.location}</span>}
                   {row.sensation   && <span><b>Sensation:</b> {row.sensation}</span>}
                   {row.modality    && <span><b>Modality:</b> {row.modality}</span>}
@@ -919,6 +889,8 @@ export default function PatientProfilePage() {
   const billingStatuses  = getBillingStatuses(doctor?.billingStatuses)
   const INV_COLORS       = buildStatusColorMap(billingStatuses)
   const { patient, loading, update } = usePatient(id)
+  // Package status (badge + Overview/Billing card) so staff know whether to collect
+  const { packages: patientPackages } = usePatientPackagesFor(id)
   const { visits, update: updateVisit, add: addVisit, remove: removeVisit } = useVisits(id)
   const { notes: progressNotes, add: addProgressNote, remove: removeProgressNote } = useProgressNotes(id)
   const { appointments }     = usePatientAppointments(id)
@@ -1618,6 +1590,7 @@ export default function PatientProfilePage() {
                 #{patient.patientNumber}
               </span>
             )}
+            <PackageBadge packages={patientPackages}/>
             {followUpDueCount > 0 && (
               <span className="bg-red-500/80 text-white text-xs font-bold px-2.5 py-1 rounded-full">
                 {followUpDueCount} follow-up{followUpDueCount !== 1 ? 's' : ''} due
@@ -1682,6 +1655,7 @@ export default function PatientProfilePage() {
       {/* Tab 0: Overview */}
       {tab === 0 && (
         <div className="space-y-5">
+          <PatientPackageStatus packages={patientPackages}/>
 
           {/* ── Customize panel ── */}
           {customizingProfile && (
@@ -2041,6 +2015,7 @@ export default function PatientProfilePage() {
       {/* Tab 4: Billing */}
       {tab === 4 && (
         <div className="space-y-4">
+          <PatientPackageStatus packages={patientPackages}/>
           {isReceptionist && (
             <div className="flex items-center gap-2 px-4 py-2.5 bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-xl text-xs text-blue-700 dark:text-blue-300">
               <svg className="w-4 h-4 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">

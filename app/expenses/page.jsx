@@ -4,16 +4,7 @@ import { AppLayout } from '@/components/layout/AppLayout'
 import { useExpenses } from '@/hooks/useExpenses'
 import { usePreferences } from '@/hooks/usePreferences'
 import { useRequireModuleAccess } from '@/hooks/useRequireModuleAccess'
-
-export const EXPENSE_CATEGORIES = [
-  { value: 'rent',      label: 'Rent / Lease' },
-  { value: 'utilities', label: 'Utilities / Bills' },
-  { value: 'salaries',  label: 'Salaries / Staff' },
-  { value: 'supplies',  label: 'Medical Supplies' },
-  { value: 'equipment', label: 'Equipment' },
-  { value: 'marketing', label: 'Marketing' },
-  { value: 'other',     label: 'Other' },
-]
+import { EXPENSE_CATEGORIES } from '@/models/Expense'
 
 const CATEGORY_COLORS = {
   rent:      'bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300',

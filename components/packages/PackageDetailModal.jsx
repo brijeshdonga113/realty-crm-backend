@@ -1,5 +1,5 @@
 'use client'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { Modal } from '@/components/ui/Modal'
 import { Badge } from '@/components/ui/Badge'
@@ -86,12 +86,22 @@ export function PackageDetailModal({
   const [addToBilling, setAddToBilling] = useState(true)
   const [saving, setSaving]       = useState(false)
   const [confirm, setConfirm]     = useState(null)
+  const [confirmBusy, setConfirmBusy]   = useState(false)
+  const [confirmError, setConfirmError] = useState('')
+  const confirmRef = useRef(null)
 
   useEffect(() => {
     setPayId(null)
     setConfirm(null)
+    setConfirmError('')
     setCustomOpen(false)
   }, [pkg?.id])
+
+  // The confirm box sits at the bottom of a scrolling modal — bring it into
+  // view, otherwise pressing Delete/Cancel looks like it did nothing.
+  useEffect(() => {
+    if (confirm) confirmRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
+  }, [confirm])
 
   if (!pkg) return null
 
@@ -359,12 +369,12 @@ export function PackageDetailModal({
         {!viewOnly && (
           <div className="flex flex-wrap gap-2 pt-1 border-t border-gray-100 dark:border-gray-700">
             {pkg.status !== 'cancelled' && pkg.status !== 'completed' && (
-              <button onClick={() => setConfirm('cancel')}
+              <button onClick={() => { setConfirmError(''); setConfirm('cancel') }}
                 className="text-xs font-medium text-gray-500 hover:text-gray-800 dark:hover:text-gray-200 px-2 py-1">
                 Cancel package
               </button>
             )}
-            <button onClick={() => setConfirm('delete')}
+            <button onClick={() => { setConfirmError(''); setConfirm('delete') }}
               className="text-xs font-medium text-red-500 hover:text-red-700 px-2 py-1 ml-auto">
               Delete
             </button>
@@ -372,24 +382,43 @@ export function PackageDetailModal({
         )}
 
         {confirm && (
-          <div className="bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-xl p-3">
+          <div ref={confirmRef} className="bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-xl p-3">
             <p className="text-sm text-red-700 dark:text-red-300 mb-3">
               {confirm === 'delete' ? 'Delete this package and its installment history?' : 'Cancel this package? Remaining installments will stay unpaid.'}
             </p>
+            {confirmError && (
+              <p className="text-xs text-red-700 dark:text-red-300 bg-white/70 dark:bg-gray-900/40 border border-red-200 dark:border-red-800 rounded-lg px-2.5 py-1.5 mb-3">
+                {confirmError}
+              </p>
+            )}
             <div className="flex gap-2">
-              <button onClick={() => setConfirm(null)}
-                className="flex-1 px-3 py-1.5 text-sm border border-gray-200 dark:border-gray-600 rounded-lg">
+              <button onClick={() => setConfirm(null)} disabled={confirmBusy}
+                className="flex-1 px-3 py-1.5 text-sm border border-gray-200 dark:border-gray-600 rounded-lg disabled:opacity-60">
                 Keep
               </button>
               <button
+                disabled={confirmBusy}
                 onClick={async () => {
-                  if (confirm === 'delete') await onDelete(pkg.id)
-                  else await onCancel(pkg.id)
-                  setConfirm(null)
-                  onClose()
+                  setConfirmBusy(true)
+                  setConfirmError('')
+                  try {
+                    if (confirm === 'delete') await onDelete(pkg.id)
+                    else await onCancel(pkg.id)
+                    setConfirm(null)
+                    onClose()
+                  } catch (err) {
+                    console.error('Package update failed:', err)
+                    setConfirmError(
+                      err?.code === 'permission-denied'
+                        ? 'You don\'t have permission to change this package.'
+                        : `Couldn't ${confirm === 'delete' ? 'delete' : 'cancel'} the package. ${err?.message || 'Please try again.'}`
+                    )
+                  } finally {
+                    setConfirmBusy(false)
+                  }
                 }}
-                className="flex-1 px-3 py-1.5 text-sm bg-red-500 hover:bg-red-600 text-white rounded-lg">
-                {confirm === 'delete' ? 'Delete' : 'Cancel package'}
+                className="flex-1 px-3 py-1.5 text-sm bg-red-500 hover:bg-red-600 disabled:opacity-60 text-white rounded-lg">
+                {confirmBusy ? 'Working…' : confirm === 'delete' ? 'Delete' : 'Cancel package'}
               </button>
             </div>
           </div>

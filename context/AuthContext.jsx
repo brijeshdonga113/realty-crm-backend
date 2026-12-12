@@ -132,6 +132,9 @@ export function AuthProvider({ children }) {
   // Firebase onAuthStateChanged then validates and refreshes the session in the background.
   const [doctor,         setDoctor]         = useState(() => typeof window !== 'undefined' ? getLocalSession() : null)
   const [loading,        setLoading]        = useState(true)
+  // true once Firebase Auth has confirmed the session and the profile has been
+  // re-fetched — `loading` can go false earlier, from the cached session.
+  const [authVerified,   setAuthVerified]   = useState(false)
   // Multi-branch org state
   const [baseDoctor,     setBaseDoctor]     = useState(null) // always the logged-in user's profile
   const [activeBranch,   setActiveBranchState] = useState(null) // { uid, branchName }
@@ -139,6 +142,28 @@ export function AuthProvider({ children }) {
   // Clinic admin: list of managed doctor profiles + which one is currently active
   const [managedDoctors,       setManagedDoctors]       = useState([])
   const [activeManagedDoctor,  setActiveManagedDoctor]  = useState(null)
+
+  // With a cached session, render the app straight away instead of holding
+  // every page on a spinner until Firebase Auth restores and the profile is
+  // re-fetched from the server (a sequential waterfall on each page load).
+  // onAuthStateChanged below still validates in the background: it refreshes
+  // the profile, or clears the session (AppLayout then redirects to /login).
+  // Done in an effect, not the initial state, so SSR and first client render
+  // match during hydration.
+  useEffect(() => {
+    if (getLocalSession()) setLoading(false)
+  }, [])
+
+  // Keep the current object when the verified profile matches what's already
+  // rendered (normally the cached session it was saved from). Hooks re-subscribe
+  // whenever `doctor` changes identity, so swapping in an equal copy would
+  // tear down and re-open every Firestore listener on the page.
+  const setDoctorIfChanged = useCallback((next) => {
+    setDoctor(prev => {
+      try { if (prev && JSON.stringify(prev) === JSON.stringify(next)) return prev } catch {}
+      return next
+    })
+  }, [])
 
   useEffect(() => {
     let unsubscribe
@@ -156,7 +181,7 @@ export function AuthProvider({ children }) {
             if (profile) {
               restoreGoogleCalendarConnection(profile.googleCalendarConnected)
               saveSessionLocally(profile)
-              setDoctor(profile)
+              setDoctorIfChanged(profile)
               setBaseDoctor(profile)
               loadOrg(profile, profile)
               loadManagedDoctors(profile)
@@ -166,7 +191,7 @@ export function AuthProvider({ children }) {
               if (recSession) {
                 restoreGoogleCalendarConnection(recSession.googleCalendarConnected)
                 saveSessionLocally(recSession)
-                setDoctor(recSession)
+                setDoctorIfChanged(recSession)
               } else {
                 // Fallback: new doctor (e.g. Google sign-in) with no stored profile yet
                 const resolved = buildDoctorProfile(user.uid, {
@@ -176,7 +201,7 @@ export function AuthProvider({ children }) {
                 })
                 restoreGoogleCalendarConnection(false)
                 saveSessionLocally(resolved)
-                setDoctor(resolved)
+                setDoctorIfChanged(resolved)
               }
             }
           } catch {
@@ -187,6 +212,7 @@ export function AuthProvider({ children }) {
           setDoctor(null)
         }
         setLoading(false)
+        setAuthVerified(true)
       })
     })
     return () => unsubscribe?.()
@@ -484,7 +510,7 @@ export function AuthProvider({ children }) {
   const isReceptionist = doctor?._role === 'receptionist'
 
   return (
-    <AuthContext.Provider value={{ doctor, loading, signup, signupReceptionist, login, logout, resetPassword, updateProfile, generateReceptionistCode, isReceptionist, org, activeBranch, switchBranch, baseDoctor, managedDoctors, activeManagedDoctor, switchManagedDoctor, refreshManagedDoctors }}>
+    <AuthContext.Provider value={{ doctor, loading, authVerified, signup, signupReceptionist, login, logout, resetPassword, updateProfile, generateReceptionistCode, isReceptionist, org, activeBranch, switchBranch, baseDoctor, managedDoctors, activeManagedDoctor, switchManagedDoctor, refreshManagedDoctors }}>
       {children}
     </AuthContext.Provider>
   )

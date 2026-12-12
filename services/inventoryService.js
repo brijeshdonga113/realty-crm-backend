@@ -30,6 +30,14 @@ export function createInventoryItem(data = {}) {
   }
 }
 
+// Stock change caused by one invoice line: sold medicine deducts its quantity;
+// a negative unit price marks a refund/return line, which puts stock back.
+export function invoiceLineStockEffect(li) {
+  const qty = Number(li?.quantity) || 0
+  if (!li?.inventoryItemId || qty <= 0) return 0
+  return Number(li.unitPrice) < 0 ? +qty : -qty
+}
+
 export const inventoryService = {
   subscribe(cb) {
     return dataStore.subscribe(COLLECTION, items =>
@@ -47,10 +55,23 @@ export const inventoryService = {
   },
 
   async adjustQty(id, delta) {
-    const item = await dataStore.getById(COLLECTION, id)
-    if (!item) return null
-    const newQty = Math.max(0, (item.quantity ?? 0) + delta)
-    return dataStore.update(COLLECTION, id, { quantity: newQty })
+    if (!id || !delta) return null
+    return dataStore.adjustNumber(COLLECTION, id, 'quantity', delta, 0)
+  },
+
+  // Apply an invoice's line items to stock. sign = +1 when the invoice is
+  // created (deduct sold items), -1 when it is deleted (undo that). Lines for
+  // the same item are netted first so each item gets a single adjustment.
+  async applyInvoiceLines(lineItems, sign = 1) {
+    const deltas = new Map()
+    for (const li of lineItems ?? []) {
+      const d = invoiceLineStockEffect(li) * sign
+      if (d) deltas.set(li.inventoryItemId, (deltas.get(li.inventoryItemId) ?? 0) + d)
+    }
+    const results = await Promise.allSettled(
+      [...deltas].filter(([, d]) => d).map(([invId, d]) => this.adjustQty(invId, d))
+    )
+    results.forEach(r => { if (r.status === 'rejected') console.error('Inventory adjustment failed:', r.reason) })
   },
 
   async remove(id) {

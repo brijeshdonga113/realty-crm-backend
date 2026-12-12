@@ -165,6 +165,10 @@ export const packageService = {
   },
 
   async removeEnrollment(id) {
-    return dataStore.remove(ENROLLMENTS, id)
+    // dataStore.remove returns false (instead of throwing) when there's no
+    // signed-in clinic — surface that so the UI doesn't look like it worked.
+    const ok = await dataStore.remove(ENROLLMENTS, id)
+    if (!ok) throw new Error('Not signed in — refresh the page and try again.')
+    return ok
   },
 }

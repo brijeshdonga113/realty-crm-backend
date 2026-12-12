@@ -1,5 +1,5 @@
 'use client'
-import { useState, useMemo, useEffect, useCallback } from 'react'
+import { useState, useMemo, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import { AppLayout } from '@/components/layout/AppLayout'
 import { useAppointments } from '@/hooks/useAppointments'
@@ -8,7 +8,7 @@ import { useBlockedSlots } from '@/hooks/useBlockedSlots'
 import { useCalendarEvents } from '@/hooks/useCalendarEvents'
 import { usePatients } from '@/hooks/usePatients'
 import { buildWAUrl } from '@/lib/whatsapp'
-import { visitService } from '@/services/visitService'
+import { dataStore } from '@/lib/dataStore'
 import { appointmentService } from '@/services/appointmentService'
 import { useAuth } from '@/context/AuthContext'
 import { usePreferences } from '@/hooks/usePreferences'
@@ -129,18 +129,17 @@ export default function CalendarPage() {
     }
   }
 
-  const load = useCallback(async () => {
+  // Cache-first: shows cached visits immediately, refreshes once from the
+  // server, then stops listening (see dataStore.loadOnceGroup).
+  useEffect(() => {
     if (!doctor) return
-    try {
-      const all = await visitService.getAll()
+    return dataStore.loadOnceGroup('visits', all => {
       setVisitFollowUps(all.filter(v => v.followUpDate).map(v => ({
         id: v.id, patientId: v.patientId, patientName: v.patientName,
         date: v.followUpDate, type: 'follow_up', source: 'visit', note: v.chiefComplaint,
       })))
-    } catch {}
+    }, () => {})
   }, [doctor])
-
-  useEffect(() => { load() }, [load])
 
   const eventsByDate = useMemo(() => {
     const map = {}
@@ -160,7 +159,8 @@ export default function CalendarPage() {
     }
 
     if (filter === 'all' || filter === 'follow_ups') {
-      followups.filter(f => f.status === 'pending').forEach(f => {
+      // General reminders (no patient) live only in Tasks
+      followups.filter(f => f.status === 'pending' && (f.visitId || f.patientId)).forEach(f => {
         addEv(f.dueDate, { id: f.id, patientId: f.patientId, patientName: f.patientName, time: f.dueTime || '', note: f.note, status: f.status, _kind: 'followup' })
       })
       // Only show visit follow-ups that don't already have a followups collection record

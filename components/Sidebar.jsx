@@ -53,6 +53,10 @@ const navSections = [
         icon: <svg className="w-5 h-5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01"/></svg>,
       },
       {
+        href: '/tasks', label: 'Tasks',
+        icon: <svg className="w-5 h-5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/></svg>,
+      },
+      {
         href: '/follow-ups', label: 'Follow-ups',
         icon: <svg className="w-5 h-5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>,
       },
@@ -131,6 +135,7 @@ export default function Sidebar({ unreadCount = 0, appointmentUnreadCount = 0, o
   const { doctor, logout, isReceptionist, org, activeBranch, switchBranch, baseDoctor, managedDoctors, activeManagedDoctor, switchManagedDoctor } = useAuth()
   const searchParams   = useSearchParams()
   const todayRevenue   = useTodayRevenue(doctor)
+  const [showRevenue, setShowRevenue] = useState(false)
   const [branchOpen,   setBranchOpen]  = useState(false)
   const [managedOpen,  setManagedOpen] = useState(false)
   const [branchErr,    setBranchErr]   = useState('')
@@ -385,7 +390,19 @@ export default function Sidebar({ unreadCount = 0, appointmentUnreadCount = 0, o
                     : baseDoctor?.clinicRole === 'clinic_admin'
                       ? <span className="text-amber-400 font-semibold">Clinic Admin</span>
                       : todayRevenue !== null
-                        ? <>Today: <span className="text-green-400 font-semibold">{fmtCurrencyLib(todayRevenue, doctor?.currency ?? 'INR')}</span></>
+                        ? <>Today:{' '}
+                            {/* Blurred until clicked; the sidebar remounts on each page, so it hides again on navigation */}
+                            <span
+                              role="button"
+                              tabIndex={0}
+                              title={showRevenue ? 'Hide' : 'Click to show today\'s collection'}
+                              onClick={e => { e.preventDefault(); e.stopPropagation(); setShowRevenue(v => !v) }}
+                              onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); setShowRevenue(v => !v) } }}
+                              className={`text-green-400 font-semibold cursor-pointer transition-[filter] ${showRevenue ? '' : 'blur-sm select-none'}`}
+                            >
+                              {fmtCurrencyLib(todayRevenue, doctor?.currency ?? 'INR')}
+                            </span>
+                          </>
                         : <span className="capitalize">{footerDoctor?.specialization?.replace(/_/g, ' ')}</span>
                   }
                 </p>

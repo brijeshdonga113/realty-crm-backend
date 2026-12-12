@@ -1,5 +1,5 @@
 'use client'
-import { useMemo, useState, Suspense, useEffect } from 'react'
+import { useMemo, useState, Suspense, useEffect, useRef } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { AppLayout } from '@/components/layout/AppLayout'
 import { Badge } from '@/components/ui/Badge'
@@ -51,6 +51,16 @@ function PackagesPageInner() {
     }
     setPageTab(tabFromSearch(searchParams))
   }, [searchParams])
+
+  // ?package=<id> (from a patient's profile / Record Visit "Collect payment")
+  // opens that package's detail, where payments are recorded.
+  const openedFromLink = useRef(null)
+  useEffect(() => {
+    const id = searchParams.get('package')
+    if (!id || openedFromLink.current === id) return
+    const pkg = packages.find(p => p.id === id)
+    if (pkg) { openedFromLink.current = id; setDetail(pkg) }
+  }, [searchParams, packages])
 
   const liveDetail = detail ? (packages.find(p => p.id === detail.id) ?? detail) : null
   const reminderDueCount = useMemo(() => packageReminderDueCount(packages), [packages])
