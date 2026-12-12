@@ -27,6 +27,8 @@ import { isHomeopathy, getIntakeSections } from '@/lib/patientIntakePresets'
 import { dataStore } from '@/lib/dataStore'
 import AutoTextarea from '@/components/ui/AutoTextarea'
 import RichTextEditor from '@/components/ui/RichTextEditor'
+import { usePatientPackagesFor } from '@/hooks/usePackages'
+import { PatientPackageStatus, PackageBadge } from '@/components/packages/PatientPackageStatus'
 
 const ACCENT_COLORS = ['border-l-blue-500','border-l-teal-500','border-l-green-500','border-l-purple-500','border-l-orange-500']
 
@@ -887,6 +889,8 @@ export default function PatientProfilePage() {
   const billingStatuses  = getBillingStatuses(doctor?.billingStatuses)
   const INV_COLORS       = buildStatusColorMap(billingStatuses)
   const { patient, loading, update } = usePatient(id)
+  // Package status (badge + Overview/Billing card) so staff know whether to collect
+  const { packages: patientPackages } = usePatientPackagesFor(id)
   const { visits, update: updateVisit, add: addVisit, remove: removeVisit } = useVisits(id)
   const { notes: progressNotes, add: addProgressNote, remove: removeProgressNote } = useProgressNotes(id)
   const { appointments }     = usePatientAppointments(id)
@@ -1586,6 +1590,7 @@ export default function PatientProfilePage() {
                 #{patient.patientNumber}
               </span>
             )}
+            <PackageBadge packages={patientPackages}/>
             {followUpDueCount > 0 && (
               <span className="bg-red-500/80 text-white text-xs font-bold px-2.5 py-1 rounded-full">
                 {followUpDueCount} follow-up{followUpDueCount !== 1 ? 's' : ''} due
@@ -1650,6 +1655,7 @@ export default function PatientProfilePage() {
       {/* Tab 0: Overview */}
       {tab === 0 && (
         <div className="space-y-5">
+          <PatientPackageStatus packages={patientPackages}/>
 
           {/* ── Customize panel ── */}
           {customizingProfile && (
@@ -2009,6 +2015,7 @@ export default function PatientProfilePage() {
       {/* Tab 4: Billing */}
       {tab === 4 && (
         <div className="space-y-4">
+          <PatientPackageStatus packages={patientPackages}/>
           {isReceptionist && (
             <div className="flex items-center gap-2 px-4 py-2.5 bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-xl text-xs text-blue-700 dark:text-blue-300">
               <svg className="w-4 h-4 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">

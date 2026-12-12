@@ -2,6 +2,8 @@
 import { useState, useEffect, useRef, Suspense } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { AppLayout } from '@/components/layout/AppLayout'
+import { usePatientPackagesFor } from '@/hooks/usePackages'
+import { PatientPackageStatus, relevantPackages } from '@/components/packages/PatientPackageStatus'
 import { usePatient } from '@/hooks/usePatients'
 import { useVisits } from '@/hooks/useVisits'
 import { useProgressNotes } from '@/hooks/useProgressNotes'
@@ -53,6 +55,10 @@ function VisitEntryForm() {
   const draftId    = draftIdRef.current
 
   const { patient, loading: patientLoading } = usePatient(patientId)
+  // Patients on a package may come for a visit already covered by it, so the
+  // visit payment becomes optional for them (normal patients still must pay).
+  const { packages: patientPackages } = usePatientPackagesFor(patientId)
+  const onPackage = relevantPackages(patientPackages).length > 0
   const { visits: allVisits, loading: visitsLoading } = useVisits(patientId)
   const { notes: progressNotes, loading: notesLoading } = useProgressNotes(patientId)
   const { items: inventoryItems } = useInventory()
@@ -421,7 +427,7 @@ function VisitEntryForm() {
     if (!form.followUpDate) { setSaveError('A follow-up date is required before saving.'); return }
     // Pricing was already collected when this visit was first recorded — editing an
     // existing visit shouldn't require re-entering (or duplicating) the invoice.
-    if (!editVisitId) {
+    if (!editVisitId && !onPackage) {
       if (!payment.method) { setSaveError('Please select a payment method before saving.'); return }
       if (!payment.status) { setSaveError('Please mark the payment as Paid or Due before saving.'); return }
       if (useInvoice) {
@@ -611,7 +617,7 @@ function VisitEntryForm() {
             {savingDraft ? 'Saving…' : draftSaved ? '✓ Draft' : 'Save Draft'}
           </button>
           <button type="button" onClick={handleSave}
-            disabled={saving || !form.chiefComplaint.trim() || !patientId || !form.followUpDate || (!editVisitId && (!payment.method || !payment.status || (useInvoice ? invoiceTotal <= 0 : (!payment.amount || Number(payment.amount) <= 0))))}
+            disabled={saving || !form.chiefComplaint.trim() || !patientId || !form.followUpDate || (!editVisitId && !onPackage && (!payment.method || !payment.status || (useInvoice ? invoiceTotal <= 0 : (!payment.amount || Number(payment.amount) <= 0))))}
             className="px-4 py-1.5 bg-primary-500 hover:bg-primary-600 disabled:opacity-60 disabled:cursor-not-allowed text-white text-sm font-semibold rounded-lg transition-colors flex items-center gap-1.5">
             {saving && (
               <svg className="animate-spin w-3.5 h-3.5" fill="none" viewBox="0 0 24 24">
@@ -668,6 +674,16 @@ function VisitEntryForm() {
           </div>
         )}
 
+
+        {/* Package status — tells staff whether to collect money for this visit */}
+        {patientId && !editVisitId && onPackage && (
+          <div>
+            <PatientPackageStatus packages={patientPackages} compact/>
+            <p className="mt-1.5 text-xs text-gray-500 dark:text-gray-400">
+              This patient is on a package, so a visit payment is optional. Leave the amount empty if this visit is covered.
+            </p>
+          </div>
+        )}
         {/* Clinical info */}
         <div className="bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700 shadow-sm p-6 space-y-5">
           <div className="flex items-center justify-between">
@@ -1322,7 +1338,7 @@ function VisitEntryForm() {
             {savingDraft ? 'Saving…' : draftSaved ? '✓ Draft Saved' : 'Save as Draft'}
           </button>
           <button onClick={handleSave}
-            disabled={saving || !form.chiefComplaint.trim() || !patientId || !form.followUpDate || (!editVisitId && (!payment.method || !payment.status || (useInvoice ? invoiceTotal <= 0 : (!payment.amount || Number(payment.amount) <= 0))))}
+            disabled={saving || !form.chiefComplaint.trim() || !patientId || !form.followUpDate || (!editVisitId && !onPackage && (!payment.method || !payment.status || (useInvoice ? invoiceTotal <= 0 : (!payment.amount || Number(payment.amount) <= 0))))}
             className="px-6 py-2.5 bg-primary-500 hover:bg-primary-600 disabled:opacity-60 disabled:cursor-not-allowed text-white text-sm font-semibold rounded-lg transition-colors flex items-center gap-2">
             {saving && (
               <svg className="animate-spin w-4 h-4" fill="none" viewBox="0 0 24 24">
