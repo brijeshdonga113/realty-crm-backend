@@ -469,17 +469,17 @@ function NewCaseForm() {
                 {form.chiefComplaints.map((row, i) => (
                   <tr key={i}>
                     {['complaint', 'location', 'sensation', 'modality', 'concomitant'].map(field => (
-                      <td key={field} className="px-1.5 py-2">
-                        <input
+                      <td key={field} className="px-1.5 py-2 align-top">
+                        {/* Multi-line: Enter adds a new line, text wraps into a paragraph */}
+                        <AutoTextarea
                           value={row[field]}
                           onChange={e => setComplaint(i, field, e.target.value)}
-                          onKeyDown={e => { if (e.key === 'Enter') e.preventDefault() }}
                           placeholder="—"
-                          className="input-field text-sm py-2 w-full"
+                          className="input-field text-sm py-2 w-full resize-none leading-snug"
                         />
                       </td>
                     ))}
-                    <td className="px-1.5 py-2 text-center">
+                    <td className="px-1.5 py-2 text-center align-top pt-3.5">
                       {form.chiefComplaints.length > 1 && (
                         <button type="button" onClick={() => removeComplaint(i)}
                           className="text-gray-300 dark:text-gray-600 hover:text-red-500 dark:hover:text-red-400 text-xl leading-none transition-colors">
@@ -520,7 +520,6 @@ function NewCaseForm() {
                 <AutoTextarea
                   value={form.generals[key]}
                   onChange={e => setGeneral(key, e.target.value)}
-                  onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) e.preventDefault() }}
                   placeholder={`Enter ${label.toLowerCase()}…`}
                   className="input-field flex-1 text-sm py-2 resize"
                 />
@@ -539,7 +538,6 @@ function NewCaseForm() {
                 <AutoTextarea
                   value={g.value}
                   onChange={e => setCustomGeneral(g.id, 'value', e.target.value)}
-                  onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) e.preventDefault() }}
                   placeholder="Enter value…"
                   className="input-field flex-1 text-sm py-2 resize"
                 />

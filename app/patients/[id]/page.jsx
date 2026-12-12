@@ -695,13 +695,13 @@ function PatientPrintView({ patient, visits, progressNotes, doctor, formatDate, 
                 {rows.map(([key, label]) => (
                   <tr key={key} style={{ borderBottom: '1px solid #f3f4f6' }}>
                     <td style={{ padding: '6px 8px', width: 140, fontWeight: 700, color: '#374151' }}>{label}</td>
-                    <td style={{ padding: '6px 8px' }}>{patient.generals[key]}</td>
+                    <td style={{ padding: '6px 8px', whiteSpace: 'pre-wrap' }}>{patient.generals[key]}</td>
                   </tr>
                 ))}
                 {customRows.map(field => (
                   <tr key={field.id} style={{ borderBottom: '1px solid #f3f4f6' }}>
                     <td style={{ padding: '6px 8px', width: 140, fontWeight: 700, color: '#374151' }}>{field.label}</td>
-                    <td style={{ padding: '6px 8px' }}>{field.value}</td>
+                    <td style={{ padding: '6px 8px', whiteSpace: 'pre-wrap' }}>{field.value}</td>
                   </tr>
                 ))}
               </tbody>
@@ -717,8 +717,8 @@ function PatientPrintView({ patient, visits, progressNotes, doctor, formatDate, 
             <SectionHeader title="Chief Complaints (C/o)"/>
             {patient.chiefComplaints.filter(c => c.complaint).map((row, i) => (
               <div key={i} style={{ marginBottom: 10, paddingLeft: 8, borderLeft: '3px solid #3b82f6' }}>
-                <div style={{ fontWeight: 600, fontSize: 13, marginBottom: 4 }}>{i + 1}. {row.complaint}</div>
-                <div style={{ display: 'flex', gap: 24, flexWrap: 'wrap', fontSize: 11, color: '#6b7280' }}>
+                <div style={{ fontWeight: 600, fontSize: 13, marginBottom: 4, whiteSpace: 'pre-wrap' }}>{i + 1}. {row.complaint}</div>
+                <div style={{ display: 'flex', gap: 24, flexWrap: 'wrap', fontSize: 11, color: '#6b7280', whiteSpace: 'pre-wrap' }}>
                   {row.location    && <span><b>Location:</b> {row.location}</span>}
                   {row.sensation   && <span><b>Sensation:</b> {row.sensation}</span>}
                   {row.modality    && <span><b>Modality:</b> {row.modality}</span>}
