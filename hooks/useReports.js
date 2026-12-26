@@ -2,15 +2,16 @@
 import { useState, useEffect, useRef, useCallback } from 'react'
 import { dataStore } from '@/lib/dataStore'
 import { useAuth } from '@/context/AuthContext'
+import { localDateStr } from '@/lib/preferences'
 import { getReferralSources, buildLabelMap } from '@/lib/referralSources'
 
 // ─── Inline stat computation from live data ──────────────────────────────────
 
 function computeStats({ patients, appointments, invoices, followups, visits }) {
   const now      = new Date()
-  const today    = now.toISOString().slice(0, 10)
-  const tomorrow = new Date(Date.now() + 86400000).toISOString().slice(0, 10)
-  const twoDays  = new Date(Date.now() + 2 * 86400000).toISOString().slice(0, 10)
+  const today    = localDateStr()
+  const tomorrow = localDateStr(1)
+  const twoDays  = localDateStr(2)
 
   // Patients
   const patientStats = {
@@ -25,7 +26,7 @@ function computeStats({ patients, appointments, invoices, followups, visits }) {
   // Appointments
   const apptStats = {
     total:          appointments.length,
-    todayCount:     appointments.filter(a => a.date === today).length,
+    todayCount:     appointments.filter(a => a.date === today && a.status !== 'cancelled').length,
     completedCount: appointments.filter(a => a.status === 'completed').length,
     noShowCount:    appointments.filter(a => a.status === 'no_show').length,
     upcomingCount:  appointments.filter(a => a.date >= today && a.status === 'scheduled').length,
@@ -47,12 +48,11 @@ function computeStats({ patients, appointments, invoices, followups, visits }) {
 
   // Visits — exclude drafts, they aren't real completed visits yet
   const completedVisits = visits.filter(v => v.status !== 'draft')
-  const sortedVisits = [...completedVisits].sort((a, b) => new Date(b.visitDate) - new Date(a.visitDate))
   const visitStats = {
     todayCount:       completedVisits.filter(v => v.visitDate?.slice(0, 10) === today).length,
     followupToday:    completedVisits.filter(v => v.followUpDate === today).length,
     followupTomorrow: completedVisits.filter(v => v.followUpDate === tomorrow).length,
-    recent:           sortedVisits.slice(0, 5),
+    recent:           completedVisits.slice(0, 5),
   }
 
   // Follow-ups — the `followups` collection is the single source of truth:
@@ -63,7 +63,7 @@ function computeStats({ patients, appointments, invoices, followups, visits }) {
   // since visits are never retroactively cleared — so every past follow-up
   // date on any visit stayed "overdue" forever.
   // General reminders (no patient, no visit) aren't patient follow-ups
-  const pendingFU = followups.filter(f => f.status === 'pending' && (f.visitId || f.patientId))
+  const pendingFU = followups.filter(f => f.status === 'pending' && f.dueDate && (f.visitId || f.patientId))
   const allDates = pendingFU.map(f => f.dueDate)
   const followupStats = {
     todayCount:    allDates.filter(d => d === today).length,

@@ -1,6 +1,11 @@
-import { dataStore } from '@/lib/dataStore'
+import { dataStore, getCurrentDoctorId } from '@/lib/dataStore'
 import { createVisitRecord } from '@/models/VisitRecord'
-import { followupService } from './followupService'
+import { localDateStr } from '@/lib/preferences'
+import { dashboardVisits, needsMoreVisits } from '@/lib/dashboard'
+import { db } from '@/lib/firebase'
+import { doc, writeBatch } from 'firebase/firestore'
+import { createFollowUp } from '@/models/FollowUp'
+import { followupService, syncFollowUpCalendar } from './followupService'
 
 // Visits are stored as a subcollection: patients/{patientId}/visits
 // This matches the Firestore structure: users/{doctorId}/patients/{patientId}/visits/{visitId}
@@ -9,7 +14,70 @@ function visitPath(patientId) {
   return `patients/${patientId}/visits`
 }
 
+// A visit and its reminder must succeed or fail together. A new linked
+// reminder uses a stable id, while existing records retain their original id.
+async function commitVisit(doctorId, action, visit, patch, linked) {
+  if (!doctorId || doctorId !== getCurrentDoctorId()) throw new Error('Clinic changed. Please reload.')
+  const batch = writeBatch(db)
+  const ref = doc(db, 'users', doctorId, 'patients', visit.patientId, 'visits', visit.id)
+  if (action === 'create') batch.set(ref, visit)
+  else if (action === 'update') batch.update(ref, patch)
+  else batch.delete(ref)
+
+  let calendarAction
+  let reminder = linked
+  const dueDate = action === 'remove' || visit.status === 'draft' ? null : visit.followUpDate
+  if (linked && !dueDate) {
+    batch.delete(doc(db, 'users', doctorId, 'followups', linked.id))
+    calendarAction = 'remove'
+  } else if (linked && dueDate !== linked.dueDate) {
+    const changes = { dueDate, updatedAt: visit.updatedAt }
+    batch.update(doc(db, 'users', doctorId, 'followups', linked.id), changes)
+    reminder = { ...linked, ...changes }
+    calendarAction = 'update'
+  } else if (!linked && dueDate && (action === 'create' || 'followUpDate' in patch)) {
+    reminder = createFollowUp({
+      id: `visit-${visit.id}`, visitId: visit.id, doctorId,
+      patientId: visit.patientId, patientName: visit.patientName, dueDate,
+      note: visit.chiefComplaint || '', phone: visit.patientPhone || '',
+    })
+    batch.set(doc(db, 'users', doctorId, 'followups', reminder.id), reminder)
+    calendarAction = 'create'
+  }
+  await batch.commit()
+  if (calendarAction) syncFollowUpCalendar(calendarAction, reminder)
+  return visit
+}
+
 export const visitService = {
+  // Start small, expanding only when the result could cut off today's
+  // schedule or when drafts have displaced the five recent visits.
+  subscribeDashboard(today, callback, onError) {
+    let stop
+    let active = true
+    function listen(limit) {
+      stop = dataStore.subscribeGroup('visits', (visits, meta) => {
+        if (!active) return
+        if (limit && needsMoreVisits(visits, today, limit)) {
+          stop()
+          listen(limit * 2)
+          return
+        }
+        callback(visits, meta)
+      }, {
+        orderBy: 'visitDate', limit, trackCache: true,
+        onError(error) {
+          if (!active) return
+          // Keep older installations live while the composite index builds.
+          if (limit && error.code === 'failed-precondition') listen(null)
+          else onError(error)
+        },
+      })
+    }
+    listen(20)
+    return () => { active = false; stop() }
+  },
+
   async getAll() {
     const visits = await dataStore.getAllGroup('visits')
     return visits.sort((a, b) => new Date(b.visitDate) - new Date(a.visitDate))
@@ -39,104 +107,42 @@ export const visitService = {
   },
 
   async create(data) {
-    const visit = createVisitRecord(data)
-    const saved = await dataStore.create(visitPath(visit.patientId), visit)
-
-    if (saved.followUpDate) {
-      followupService.create({
-        patientId:   saved.patientId,
-        patientName: saved.patientName,
-        dueDate:     saved.followUpDate,
-        note:        saved.chiefComplaint || '',
-        doctorId:    saved.doctorId,
-        visitId:     saved.id,
-        phone:       saved.patientPhone || '',
-      }).catch(() => {})
-    }
-
-    // Keep a denormalized recent-visits list so the dashboard doesn't need
-    // a Firestore collection-group index to display recent visits.
-    dataStore.getMeta('recentVisits').then(current => {
-      const list = Array.isArray(current) ? current : []
-      const entry = {
-        id:             saved.id,
-        patientId:      saved.patientId,
-        patientName:    saved.patientName,
-        visitDate:      saved.visitDate,
-        chiefComplaint: saved.chiefComplaint || '',
-        followUpDate:   saved.followUpDate   || null,
-      }
-      const updated = [entry, ...list.filter(v => v.id !== saved.id)].slice(0, 10)
-      return dataStore.setMeta('recentVisits', updated)
-    }).catch(() => {})
-
-    return saved
+    const doctorId = getCurrentDoctorId()
+    const visit = createVisitRecord({ ...data, doctorId })
+    return commitVisit(doctorId, 'create', visit)
   },
 
   async update(id, patch, patientId = null) {
-    // Use direct path when patientId is known to avoid a collectionGroup index query
-    const existing = patientId
-      ? await dataStore.getById(visitPath(patientId), id)
-      : await this.getById(id)
-    if (!existing) return null
-    const updated = await dataStore.update(visitPath(existing.patientId), id, patch)
-
-    // Sync linked follow-up record if followUpDate was touched
-    if ('followUpDate' in patch) {
-      const linked = await followupService.getByVisitId(id).catch(() => null)
-      const newDate = patch.followUpDate
-
-      if (newDate && linked) {
-        // Date changed — update the existing record
-        if (linked.dueDate !== newDate) {
-          followupService.update(linked.id, { dueDate: newDate }).catch(() => {})
-        }
-      } else if (newDate && !linked) {
-        // Follow-up newly added — create a record
-        followupService.create({
-          patientId:   existing.patientId,
-          patientName: existing.patientName,
-          dueDate:     newDate,
-          note:        patch.chiefComplaint ?? existing.chiefComplaint ?? '',
-          doctorId:    existing.doctorId,
-          visitId:     id,
-          phone:       existing.patientPhone || '',
-        }).catch(() => {})
-      } else if (!newDate && linked) {
-        // Follow-up removed — delete the record
-        followupService.remove(linked.id).catch(() => {})
-      }
-    }
-
-    return updated
+    const doctorId = getCurrentDoctorId()
+    const [existing, linked] = await Promise.all([
+      this.getById(id, patientId),
+      'followUpDate' in patch ? followupService.getByVisitId(id) : null,
+    ])
+    if (!existing) throw new Error('Visit no longer available.')
+    const changes = { ...patch, updatedAt: new Date().toISOString() }
+    return commitVisit(doctorId, 'update', { ...existing, ...changes }, changes, linked)
   },
 
   async remove(id, patientId = null) {
-    // Use direct path when patientId is known to avoid a collectionGroup index query
-    const existing = patientId
-      ? await dataStore.getById(visitPath(patientId), id)
-      : await this.getById(id)
+    const doctorId = getCurrentDoctorId()
+    const [existing, linked] = await Promise.all([
+      this.getById(id, patientId), followupService.getByVisitId(id),
+    ])
     if (!existing) return false
-
-    // Remove linked follow-up record if present
-    followupService.getByVisitId(id)
-      .then(linked => { if (linked) followupService.remove(linked.id) })
-      .catch(() => {})
-
-    return dataStore.remove(visitPath(existing.patientId), id)
+    await commitVisit(doctorId, 'remove', existing, null, linked)
+    return true
   },
 
   async getDashboardStats() {
-    const today    = new Date().toISOString().slice(0, 10)
-    const tomorrow = new Date(Date.now() + 86400000).toISOString().slice(0, 10)
-    const all = await this.getAll()
+    const today = localDateStr()
+    const tomorrow = localDateStr(1)
+    const completed = (await this.getAll()).filter(v => v.status !== 'draft')
+    const { todayVisits, recent } = dashboardVisits(completed, today)
     return {
-      todayCount:       all.filter(v => v.visitDate === today).length,
-      followupToday:    all.filter(v => v.followUpDate === today).length,
-      followupTomorrow: all.filter(v => v.followUpDate === tomorrow).length,
-      recent: all
-        .sort((a, b) => new Date(b.visitDate) - new Date(a.visitDate))
-        .slice(0, 5),
+      todayCount: todayVisits.length,
+      followupToday: completed.filter(v => v.followUpDate === today).length,
+      followupTomorrow: completed.filter(v => v.followUpDate === tomorrow).length,
+      recent,
     }
   },
 }

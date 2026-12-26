@@ -3,23 +3,18 @@ import { useState, useEffect, useCallback } from 'react'
 import { patientService } from '@/services/patientService'
 import { dataStore } from '@/lib/dataStore'
 import { useAuth } from '@/context/AuthContext'
+import { useLiveList } from './useLiveList'
 
-export function usePatients() {
+function subscribe(sorted, callback, onError) {
+  return dataStore.subscribe('patients', (items, meta) => {
+    if (sorted) items.sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || '') || (b.patientNumber || 0) - (a.patientNumber || 0))
+    callback(items, meta)
+  }, { onError, trackCache: true })
+}
+
+export function usePatients({ sorted = true } = {}) {
   const { doctor } = useAuth()
-  const [patients, setPatients] = useState([])
-  const [loading, setLoading]   = useState(true)
-  const [error, setError]       = useState(null)
-
-  useEffect(() => {
-    if (!doctor) return
-    setLoading(true)
-    const unsub = dataStore.subscribe('patients', (data) => {
-      setPatients(data.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt)))
-      setLoading(false)
-      setError(null)
-    })
-    return () => unsub()
-  }, [doctor])
+  const { items: patients, loading, error, fromCache } = useLiveList(subscribe, sorted)
 
   const add = useCallback(async (data) => {
     return patientService.create({ ...data, doctorId: doctor?.id })
@@ -33,38 +28,38 @@ export function usePatients() {
     return patientService.remove(id)
   }, [])
 
-  const search = useCallback(async (q) => {
-    if (!q.trim()) {
-      const all = await patientService.getAll()
-      setPatients(all.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt)))
-      return
-    }
-    const results = await patientService.search(q)
-    setPatients(results)
-  }, [])
-
-  return { patients, loading, error, add, update, remove, search }
+  return { patients, loading, error, fromCache, add, update, remove }
 }
 
-export function usePatient(id) {
-  const [patient, setPatient] = useState(null)
-  const [loading, setLoading] = useState(true)
-  const [error, setError]     = useState(null)
-
+export function usePatient(id, { live = false } = {}) {
+  const { doctor } = useAuth()
+  const doctorId = doctor?.id
+  const [result, setResult] = useState(null)
   useEffect(() => {
-    if (!id) return
-    setLoading(true)
-    patientService.getById(id)
-      .then(p => { setPatient(p); setError(null) })
-      .catch(e => setError(e.message))
-      .finally(() => setLoading(false))
-  }, [id])
+    if (!id || !doctorId) return
+    let active = true
+    const loaded = (patient, fromCache = false) => {
+      if (active) setResult({ id, doctorId, patient, fromCache })
+    }
+    const failed = error => {
+      if (active) setResult({ id, doctorId, error: error.message })
+    }
+    // Profiles can immediately use the patient cached during search. An edit
+    // form takes one confirmed snapshot so refreshes never reset typed fields.
+    if (live) {
+      const stop = dataStore.subscribeById('patients', id, loaded, failed)
+      return () => { active = false; stop() }
+    }
+    patientService.getById(id).then(loaded, failed)
+    return () => { active = false }
+  }, [id, doctorId, live])
 
-  const update = useCallback(async (patch) => {
-    const updated = await patientService.update(id, patch)
-    setPatient(updated)
-    return updated
-  }, [id])
+  const update = useCallback(async patch => {
+    const patient = await patientService.update(id, patch)
+    setResult(current => current?.id === id && current.doctorId === doctorId ? { id, doctorId, patient } : current)
+    return patient
+  }, [id, doctorId])
 
-  return { patient, loading, error, update }
+  const current = result?.id === id && result?.doctorId === doctorId ? result : null
+  return { patient: current?.patient ?? null, loading: !current, error: current?.error, fromCache: current?.fromCache, update }
 }

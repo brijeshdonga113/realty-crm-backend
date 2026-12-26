@@ -14,6 +14,8 @@ import { usePatientInvoices } from '@/hooks/useBilling'
 import { useFollowUps } from '@/hooks/useFollowUps'
 import { useBlockedSlots } from '@/hooks/useBlockedSlots'
 import { useAuth } from '@/context/AuthContext'
+import { hasComplaint, registrationDay } from '@/lib/patientForm'
+import { useLocalDay } from '@/hooks/useLocalDay'
 import { getPatientAge, getPatientInitials, BLOOD_TYPES, GENDERS } from '@/models/Patient'
 import { PAYMENT_METHODS, COLLECTED_BY_OPTIONS } from '@/models/Invoice'
 import { getBillingStatuses, buildStatusColorMap } from '@/lib/billingStatuses'
@@ -26,9 +28,12 @@ import { formatDate as fmtDateLib, localDateStr } from '@/lib/preferences'
 import { isHomeopathy, getIntakeSections } from '@/lib/patientIntakePresets'
 import { dataStore } from '@/lib/dataStore'
 import AutoTextarea from '@/components/ui/AutoTextarea'
-import RichTextEditor from '@/components/ui/RichTextEditor'
+import dynamic from 'next/dynamic'
+import { flushSync } from 'react-dom'
 import { usePatientPackagesFor } from '@/hooks/usePackages'
 import { PatientPackageStatus, PackageBadge } from '@/components/packages/PatientPackageStatus'
+
+const RichTextEditor = dynamic(() => import('@/components/ui/RichTextEditor'), { ssr: false })
 
 const ACCENT_COLORS = ['border-l-blue-500','border-l-teal-500','border-l-green-500','border-l-purple-500','border-l-orange-500']
 
@@ -135,7 +140,7 @@ function InfoRow({ label, value }) {
   return (
     <div>
       <p className="text-sm font-semibold text-gray-600 dark:text-gray-400 uppercase tracking-wide">{label}</p>
-      <p className="text-sm font-medium text-gray-800 dark:text-gray-200 mt-0.5">{value}</p>
+      <p className="text-sm font-medium text-gray-800 dark:text-gray-200 mt-0.5 whitespace-pre-wrap">{value}</p>
     </div>
   )
 }
@@ -337,7 +342,7 @@ function VisitCard({ visit, onUpdate, onDelete, patientId, patientName, linkedIn
                       {rx.frequency && <span>{rx.frequency}</span>}
                       {rx.duration  && <span>· {rx.duration}</span>}
                     </div>
-                    {rx.instructions && <p className="text-xs text-gray-400 dark:text-gray-500 mt-1 italic">{rx.instructions}</p>}
+                    {rx.instructions && <p className="text-xs text-gray-400 dark:text-gray-500 mt-1 italic whitespace-pre-wrap">{rx.instructions}</p>}
                   </div>
                 ))}
               </div>
@@ -363,7 +368,7 @@ function VisitCard({ visit, onUpdate, onDelete, patientId, patientName, linkedIn
           <div className="space-y-4">
             <div>
               <label className="form-label">Chief Complaint *</label>
-              <input value={editForm.chiefComplaint} onChange={e => setEditForm(f => ({...f, chiefComplaint: e.target.value}))}
+              <AutoTextarea value={editForm.chiefComplaint} onChange={e => setEditForm(f => ({...f, chiefComplaint: e.target.value}))}
                 className="input-field"/>
             </div>
             <div>
@@ -567,12 +572,14 @@ function Section({ title, subtitle, action, accentClass, className = '', childre
 }
 
 /* ─────────────── Main Page ─────────────── */
+function hasInsurance(patient) {
+  return patient.insuranceProvider || patient.insurancePolicyNumber || patient.insuranceExpiry || patient.insuranceGroupNumber
+}
+
 function PatientPrintView({ patient, visits, progressNotes, doctor, formatDate, formatCurrency, effectiveLayout }) {
   const spec = doctor?.specialization ?? ''
   const isHom = isHomeopathy(spec)
-  const age = patient.dateOfBirth
-    ? `${Math.floor((Date.now() - new Date(patient.dateOfBirth)) / 31557600000)} yrs`
-    : null
+  const age = getPatientAge(patient)
 
   const RichVal = ({ val }) => val
     ? (/<[a-z][\s\S]*>/i.test(val)
@@ -607,7 +614,7 @@ function PatientPrintView({ patient, visits, progressNotes, doctor, formatDate, 
       case 'personal': {
         const fields = [
           { label: 'National ID',       value: patient.nationalId },
-          { label: 'Registration Date', value: patient.createdAt ? formatDate(patient.createdAt.slice(0, 10)) : null },
+          { label: 'Registration Date', value: formatDate(registrationDay(patient)) },
           { label: 'Patient / Case No.', value: patient.patientNumber ? `#${patient.patientNumber}` : null },
           { label: 'Alt Phone',         value: patient.alternatePhone },
           { label: 'Education',         value: patient.education },
@@ -639,7 +646,7 @@ function PatientPrintView({ patient, visits, progressNotes, doctor, formatDate, 
         )
 
       case 'insurance':
-        if (!patient.insuranceProvider) return null
+        if (!hasInsurance(patient)) return null
         return (
           <div key={sectionId}>
             <SectionHeader title="Insurance"/>
@@ -653,7 +660,7 @@ function PatientPrintView({ patient, visits, progressNotes, doctor, formatDate, 
         )
 
       case 'emergency_contact':
-        if (!patient.emergencyContact?.name) return null
+        if (!Object.values(patient.emergencyContact ?? {}).some(Boolean)) return null
         return (
           <div key={sectionId}>
             <SectionHeader title="Emergency Contact"/>
@@ -687,7 +694,7 @@ function PatientPrintView({ patient, visits, progressNotes, doctor, formatDate, 
           ['stool','Stool'],['thermal','Thermal'],['perspiration','Perspiration'],
           ['speed','Speed'],['fastidious','Fastidious'],['sleep','Sleep'],['dreams','Dreams'],
         ].filter(([key]) => patient.generals?.[key])
-        const customRows = (patient.customGenerals ?? []).filter(g => g.label && g.value)
+        const customRows = (patient.customGenerals ?? []).filter(g => g.label || g.value)
         if (!rows.length && !customRows.length) return null
         return (
           <div key={sectionId}>
@@ -702,7 +709,7 @@ function PatientPrintView({ patient, visits, progressNotes, doctor, formatDate, 
                 ))}
                 {customRows.map(field => (
                   <tr key={field.id} style={{ borderBottom: '1px solid #f3f4f6' }}>
-                    <td style={{ padding: '6px 8px', width: 140, fontWeight: 700, color: '#374151' }}>{field.label}</td>
+                    <td style={{ padding: '6px 8px', width: 140, fontWeight: 700, color: '#374151' }}>{field.label || 'Other'}</td>
                     <td style={{ padding: '6px 8px', whiteSpace: 'pre-wrap' }}>{field.value}</td>
                   </tr>
                 ))}
@@ -713,11 +720,11 @@ function PatientPrintView({ patient, visits, progressNotes, doctor, formatDate, 
       }
 
       case 'chief_complaints':
-        if (!patient.chiefComplaints?.some(c => c.complaint)) return null
+        if (!patient.chiefComplaints?.some(hasComplaint)) return null
         return (
           <div key={sectionId}>
             <SectionHeader title="Chief Complaints (C/o)"/>
-            {patient.chiefComplaints.filter(c => c.complaint).map((row, i) => (
+            {patient.chiefComplaints.filter(hasComplaint).map((row, i) => (
               <div key={i} style={{ marginBottom: 10, paddingLeft: 8, borderLeft: '3px solid #3b82f6' }}>
                 <div style={{ fontWeight: 600, fontSize: 13, marginBottom: 4, whiteSpace: 'pre-wrap' }}>{i + 1}. {row.complaint}</div>
                 <div style={{ display: 'flex', gap: 24, flexWrap: 'wrap', fontSize: 11, color: '#6b7280', whiteSpace: 'pre-wrap' }}>
@@ -819,7 +826,8 @@ function PatientPrintView({ patient, visits, progressNotes, doctor, formatDate, 
         </div>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '16px', fontSize: 12, color: '#374151' }}>
           {patient.patientNumber && <span><b>UHID:</b> {patient.patientNumber}</span>}
-          {patient.dateOfBirth && <span><b>DOB:</b> {formatDate(patient.dateOfBirth)}{age ? ` (${age})` : ''}</span>}
+          {patient.dateOfBirth && <span><b>DOB:</b> {formatDate(patient.dateOfBirth)}{age != null ? ` (${age} yrs)` : ''}</span>}
+          {!patient.dateOfBirth && age != null && <span><b>Age:</b> {age} yrs</span>}
           {patient.gender && <span><b>Gender:</b> {patient.gender}</span>}
           {patient.bloodType && <span><b>Blood Type:</b> {patient.bloodType}</span>}
           {patient.phone && <span><b>Phone:</b> {patient.phone}</span>}
@@ -855,7 +863,7 @@ function PatientPrintView({ patient, visits, progressNotes, doctor, formatDate, 
                   <span style={{ fontWeight: 700, fontSize: 13 }}>{v.visitDate ? formatDate(v.visitDate) : '—'}</span>
                   {v.followUpDate && <span style={{ fontSize: 11, color: '#6b7280' }}>Follow-up: {formatDate(v.followUpDate)}</span>}
                 </div>
-                {v.chiefComplaint && <div style={{ fontSize: 12, marginBottom: 3 }}><b>Chief Complaint:</b> {v.chiefComplaint}</div>}
+                {v.chiefComplaint && <div style={{ fontSize: 12, marginBottom: 3, whiteSpace: 'pre-wrap' }}><b>Chief Complaint:</b> {v.chiefComplaint}</div>}
                 {v.diagnosis?.length > 0 && <div style={{ fontSize: 12, marginBottom: 3 }}><b>Diagnosis:</b> {v.diagnosis.join(', ')}</div>}
                 {v.treatment && <div style={{ fontSize: 12, marginBottom: 3 }}><b>Treatment:</b> <RichVal val={v.treatment}/></div>}
                 {v.prescriptions?.length > 0 && (
@@ -888,14 +896,27 @@ export default function PatientProfilePage() {
   const referralSources  = useReferralSources()
   const billingStatuses  = getBillingStatuses(doctor?.billingStatuses)
   const INV_COLORS       = buildStatusColorMap(billingStatuses)
-  const { patient, loading, update } = usePatient(id)
+  const { patient, loading, error, fromCache } = usePatient(id, { live: true })
+  const [printing, setPrinting] = useState(false)
+  useEffect(() => {
+    // Render the second copy of the complete visit history only for printing.
+    const before = () => flushSync(() => setPrinting(true))
+    const after = () => setPrinting(false)
+    window.addEventListener('beforeprint', before)
+    window.addEventListener('afterprint', after)
+    return () => {
+      window.removeEventListener('beforeprint', before)
+      window.removeEventListener('afterprint', after)
+    }
+  }, [])
+  const today = useLocalDay()
   // Package status (badge + Overview/Billing card) so staff know whether to collect
   const { packages: patientPackages } = usePatientPackagesFor(id)
   const { visits, update: updateVisit, add: addVisit, remove: removeVisit } = useVisits(id)
   const { notes: progressNotes, add: addProgressNote, remove: removeProgressNote } = useProgressNotes(id)
   const { appointments }     = usePatientAppointments(id)
   const { invoices }         = usePatientInvoices(id)
-  const { followups, markDone } = useFollowUps()
+  const { followups, markDone } = useFollowUps({ patientId: id })
   const { blockedSlots }        = useBlockedSlots()
   // Receptionists skip to Appointments tab (index 3) — Overview/Follow-ups/Visits are hidden
   const [tab, setTab]            = useState(isReceptionist ? 3 : 0)
@@ -1113,6 +1134,12 @@ export default function PatientProfilePage() {
     </AppLayout>
   )
 
+  if (error) return (
+    <AppLayout title="Patient Profile">
+      <EmptyState title="Could not load patient" description="Check your connection and try again." action={() => window.location.reload()} actionLabel="Retry"/>
+    </AppLayout>
+  )
+
   if (!patient) return (
     <AppLayout title="Patient Not Found">
       <EmptyState title="Patient not found" description="This patient may have been removed." action={() => router.push('/patients')} actionLabel="Back to Patients"/>
@@ -1120,8 +1147,7 @@ export default function PatientProfilePage() {
   )
 
   const age = getPatientAge(patient)
-  const today    = new Date().toISOString().slice(0, 10)
-  const tomorrow = new Date(Date.now() + 86400000).toISOString().slice(0, 10)
+  const tomorrow = localDateStr(1)
 
   const overdueFollowUps  = patientFollowUps.filter(e => e.dueDate < today)
   const todayFollowUps    = patientFollowUps.filter(e => e.dueDate === today)
@@ -1242,7 +1268,7 @@ export default function PatientProfilePage() {
             <div className="grid grid-cols-2 gap-4">
               <InfoRow label="Date of Birth" value={patient.dateOfBirth} />
               <InfoRow label="National ID" value={patient.nationalId} />
-              <InfoRow label="Registration Date" value={patient.createdAt ? formatDate(patient.createdAt.slice(0, 10)) : null} />
+              <InfoRow label="Registration Date" value={formatDate(registrationDay(patient))} />
               {patient.patientNumber && <InfoRow label="Patient / Case No." value={`#${patient.patientNumber}`} />}
             </div>
             <div className="grid grid-cols-2 gap-4 pt-2 border-t border-gray-100 dark:border-gray-700">
@@ -1258,7 +1284,7 @@ export default function PatientProfilePage() {
               <InfoRow label="Referral Source" value={referralSources.find(r => r.value === patient.referralSource)?.label || patient.referralSource} />
             )}
             {patient.referralNotes && <InfoRow label="Referral Details" value={patient.referralNotes} />}
-            {!patient.dateOfBirth && patient.ageManual && (
+            {!patient.dateOfBirth && patient.ageManual != null && (
               <InfoRow label="Age" value={`${patient.ageManual} years (approx)`} />
             )}
             {patient.consentFormSigned && <InfoRow label="Consent" value="Form signed" />}
@@ -1337,12 +1363,12 @@ export default function PatientProfilePage() {
               <InfoRow label="Group #" value={patient.insuranceGroupNumber} />
               <InfoRow label="Expiry" value={patient.insuranceExpiry} />
             </div>
-            {!patient.insuranceProvider && <p className="text-sm text-gray-400">No insurance details on file.</p>}
+            {!hasInsurance(patient) && <p className="text-sm text-gray-400">No insurance details on file.</p>}
           </div></Section>
         )
 
       case 'emergency_contact':
-        if (!patient.emergencyContact?.name) return null
+        if (!Object.values(patient.emergencyContact ?? {}).some(Boolean)) return null
         return (
           <Section key="emergency_contact" title="Emergency Contact"><div className="p-6">
             <div className="grid grid-cols-2 gap-4">
@@ -1400,9 +1426,9 @@ export default function PatientProfilePage() {
                       </td>
                     </tr>
                   ))}
-                  {(patient.customGenerals ?? []).filter(g => g.label).map((field, i) => (
+                  {(patient.customGenerals ?? []).filter(g => g.label || g.value).map((field, i) => (
                     <tr key={field.id} className={(11 + i) % 2 === 0 ? 'bg-gray-50/60 dark:bg-gray-700/20' : ''}>
-                      <td className="px-4 py-3 w-40 text-sm font-semibold text-gray-700 dark:text-gray-300">{field.label}</td>
+                      <td className="px-4 py-3 w-40 text-sm font-semibold text-gray-700 dark:text-gray-300">{field.label || 'Other'}</td>
                       <td className="px-4 py-3">
                         <span className={`text-sm whitespace-pre-wrap ${field.value ? 'text-gray-700 dark:text-gray-200' : 'text-gray-300 dark:text-gray-600'}`}>
                           {field.value || '—'}
@@ -1417,11 +1443,11 @@ export default function PatientProfilePage() {
         )
 
       case 'chief_complaints':
-        if (!(patient.chiefComplaints ?? []).some(c => c.complaint)) return null
+        if (!(patient.chiefComplaints ?? []).some(hasComplaint)) return null
         return (
           <Section key="chief_complaints" title="Chief Complaints (C/o)" accentClass="border-l-blue-500">
             <div className="divide-y divide-gray-100 dark:divide-gray-700/60">
-              {(patient.chiefComplaints ?? []).filter(c => c.complaint).map((row, i) => (
+              {(patient.chiefComplaints ?? []).filter(hasComplaint).map((row, i) => (
                 <div key={i} className="px-5 py-4">
                   {/* Complaint heading */}
                   <div className="flex items-start gap-3 mb-3">
@@ -1584,6 +1610,7 @@ export default function PatientProfilePage() {
         <div className="flex-1">
           <div className="flex items-center gap-3 flex-wrap">
             <h2 className="text-2xl font-bold">{patient.firstName} {patient.lastName}</h2>
+            {fromCache && <span role="status" className="text-xs">Syncing record…</span>}
             <Badge label={patient.status} color={STATUS_COLORS[patient.status] ?? 'gray'} />
             {patient.patientNumber && (
               <span className="bg-white/20 text-white text-xs font-bold px-2.5 py-1 rounded-full">
@@ -2357,7 +2384,7 @@ export default function PatientProfilePage() {
         </div>
       </Modal>
 
-      <PatientPrintView
+      {printing && <PatientPrintView
         patient={patient}
         visits={visits}
         progressNotes={progressNotes}
@@ -2365,7 +2392,7 @@ export default function PatientProfilePage() {
         formatDate={formatDate}
         formatCurrency={formatCurrency}
         effectiveLayout={effectiveLayout}
-      />
+      />}
     </AppLayout>
   )
 }

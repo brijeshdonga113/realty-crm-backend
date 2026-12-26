@@ -1,6 +1,7 @@
 'use client'
 import { useState, useEffect, useRef, Suspense } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
+import { localDateStr } from '@/lib/preferences'
 import { AppLayout } from '@/components/layout/AppLayout'
 import { usePatientPackagesFor } from '@/hooks/usePackages'
 import { PatientPackageStatus, relevantPackages } from '@/components/packages/PatientPackageStatus'
@@ -75,7 +76,7 @@ function VisitEntryForm() {
   const [discarded, setDiscarded]     = useState(false)
 
   const [form, setForm] = useState({
-    visitDate: new Date().toISOString().slice(0, 10),
+    visitDate: localDateStr(),
     chiefComplaint: reasonParam,
     history: '',
     findings: '',
@@ -107,7 +108,7 @@ function VisitEntryForm() {
   const [rx, setRx] = useState({ medication: '', dosage: '', frequency: '', duration: '', instructions: '' })
   const [rxSugOpen,    setRxSugOpen]    = useState(false)
 
-  const { appointments: allAppointments } = useAppointments()
+  const { appointments: allAppointments } = useAppointments(form.followUpDate)
   const [useInvoice, setUseInvoice] = useState(true)
   const [invoiceLines, setInvoiceLines] = useState(() => [
     createLineItem({ description: '', itemType: 'service' })
@@ -183,7 +184,8 @@ function VisitEntryForm() {
     visitService.getById(initialDraftId, patientId).then(draft => {
       if (!draft || draft.status !== 'draft') return
       setForm({
-        visitDate:      draft.visitDate?.slice(0, 10) || new Date().toISOString().slice(0, 10),
+        appointmentId:  draft.appointmentId || null,
+        visitDate:      draft.visitDate?.slice(0, 10) || localDateStr(),
         chiefComplaint: draft.chiefComplaint || '',
         history:        draft.history || '',
         findings:       draft.examination?.findings || '',
@@ -205,7 +207,8 @@ function VisitEntryForm() {
     visitService.getById(editVisitId, patientId).then(v => {
       if (!v) return
       setForm({
-        visitDate:      v.visitDate?.slice(0, 10) || new Date().toISOString().slice(0, 10),
+        appointmentId:  v.appointmentId || null,
+        visitDate:      v.visitDate?.slice(0, 10) || localDateStr(),
         chiefComplaint: v.chiefComplaint || '',
         history:        v.history || '',
         findings:       v.examination?.findings || '',
@@ -235,7 +238,8 @@ function VisitEntryForm() {
       url.searchParams.set('draftId', existing.id)
       window.history.replaceState({}, '', url.toString())
       setForm({
-        visitDate:      existing.visitDate?.slice(0, 10) || new Date().toISOString().slice(0, 10),
+        appointmentId:  existing.appointmentId || null,
+        visitDate:      existing.visitDate?.slice(0, 10) || localDateStr(),
         chiefComplaint: existing.chiefComplaint || '',
         history:        existing.history || '',
         findings:       existing.examination?.findings || '',
@@ -362,7 +366,7 @@ function VisitEntryForm() {
     patientId,
     patientName:    patient ? `${patient.firstName} ${patient.lastName}` : '',
     patientPhone:   patient?.phone || '',
-    appointmentId:  appointmentId || null,
+    appointmentId:  appointmentId || form.appointmentId || null,
     visitDate:      form.visitDate ? new Date(form.visitDate).toISOString() : new Date().toISOString(),
     chiefComplaint: form.chiefComplaint,
     history:        form.history,
@@ -467,8 +471,8 @@ function VisitEntryForm() {
       // appointment complete) updates this same visit instead of creating a duplicate.
       if (wasFreshCreate && visit?.id) draftIdRef.current = visit.id
 
-      if (appointmentId) {
-        await appointmentService.update(appointmentId, { status: 'completed' })
+      if (!editVisitId && visitData.appointmentId) {
+        await appointmentService.update(visitData.appointmentId, { status: 'completed' })
       }
 
       // Skip invoice creation entirely when editing — the invoice for this visit
@@ -488,12 +492,12 @@ function VisitEntryForm() {
           if (billableLines.length > 0) {
             await billingService.create({
               ...invoicePatient,
-              issueDate:     form.visitDate || new Date().toISOString().slice(0, 10),
+              issueDate:     form.visitDate || localDateStr(),
               lineItems:     billableLines.map(l => createLineItem({ description: l.description, unitPrice: Number(l.unitPrice), quantity: l.quantity || 1, itemType: l.itemType, inventoryItemId: l.inventoryItemId, discountPct: l.discountPct ?? 0, taxable: l.taxable ?? true })),
               status:        payment.status,
               paymentMethod: payment.method,
               collectedBy:   payment.collectedBy,
-              paymentDate:   payment.status === 'paid' ? (form.visitDate || new Date().toISOString().slice(0, 10)) : null,
+              paymentDate:   payment.status === 'paid' ? (form.visitDate || localDateStr()) : null,
               taxRate:       Number(payment.taxRate) / 100,
               discount:      Number(payment.discount),
               visitId:       visit.id,
@@ -502,12 +506,12 @@ function VisitEntryForm() {
         } else if (Number(payment.amount) > 0) {
           await billingService.create({
             ...invoicePatient,
-            issueDate:     form.visitDate || new Date().toISOString().slice(0, 10),
+            issueDate:     form.visitDate || localDateStr(),
             lineItems:     [createLineItem({ description: payment.description, unitPrice: Number(payment.amount), quantity: 1 })],
             status:        payment.status,
             paymentMethod: payment.method,
             collectedBy:   payment.collectedBy,
-            paymentDate:   payment.status === 'paid' ? (form.visitDate || new Date().toISOString().slice(0, 10)) : null,
+            paymentDate:   payment.status === 'paid' ? (form.visitDate || localDateStr()) : null,
             taxRate:       0,
             discount:      0,
             visitId:       visit.id,
@@ -562,7 +566,7 @@ function VisitEntryForm() {
           <h2 className="text-lg font-bold text-gray-900 dark:text-white mb-1">Visit Recorded</h2>
           <p className="text-sm text-gray-500 dark:text-gray-400 mb-6">
             {patient?.firstName}&apos;s visit has been saved.
-            {appointmentId && ' Appointment marked as completed.'}
+            {!editVisitId && savedVisit.appointmentId && ' Appointment marked as completed.'}
             {Number(payment.amount) > 0 && ` Payment of ₹${Number(payment.amount).toLocaleString('en-IN')} recorded.`}
           </p>
 
@@ -701,7 +705,7 @@ function VisitEntryForm() {
 
           <div>
             <label className="form-label">Chief Complaint <span className="text-red-500">*</span></label>
-            <input value={form.chiefComplaint} onChange={e => set('chiefComplaint', e.target.value)}
+            <AutoTextarea value={form.chiefComplaint} onChange={e => set('chiefComplaint', e.target.value)}
               placeholder="Patient's main concern" className="input-field"/>
           </div>
 
@@ -832,7 +836,7 @@ function VisitEntryForm() {
               <input value={rx.frequency} onChange={e => setRx(p => ({...p, frequency: e.target.value}))} placeholder="Frequency (e.g. Twice daily)" className="input-field text-sm py-2"/>
               <input value={rx.duration}  onChange={e => setRx(p => ({...p, duration:  e.target.value}))} placeholder="Duration (e.g. 7 days)"      className="input-field text-sm py-2"/>
             </div>
-            <input value={rx.instructions} onChange={e => setRx(p => ({...p, instructions: e.target.value}))}
+            <AutoTextarea value={rx.instructions} onChange={e => setRx(p => ({...p, instructions: e.target.value}))}
               placeholder="Special instructions (e.g. Take after meals)" className="input-field text-sm py-2 mb-2"/>
             <button type="button" onClick={() => {
               if (rx.medication.trim()) {

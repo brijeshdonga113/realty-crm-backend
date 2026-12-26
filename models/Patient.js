@@ -5,7 +5,7 @@ function uid() {
 
 export const BLOOD_TYPES = ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-']
 export const GENDERS = ['male', 'female', 'other']
-export const PATIENT_STATUSES = ['active', 'inactive', 'deceased']
+export const PATIENT_STATUSES = ['active', 'inactive', 'deceased', 'draft']
 
 /**
  * Create a new Patient record.
@@ -21,7 +21,7 @@ export function createPatient(data = {}) {
     firstName:        data.firstName ?? '',
     lastName:         data.lastName ?? '',
     dateOfBirth:      data.dateOfBirth ?? '',
-    ageManual:        data.ageManual != null && data.ageManual !== '' ? Number(data.ageManual) : null,
+    ageManual:        !data.dateOfBirth && data.ageManual != null && data.ageManual !== '' ? Number(data.ageManual) : null,
     gender:           data.gender ?? 'male',
     bloodType:        data.bloodType ?? '',
     nationalId:       data.nationalId ?? '',
@@ -115,6 +115,7 @@ export function createPatient(data = {}) {
     // Meta
     notes:     data.notes ?? '',
     status:    data.status ?? 'active',
+    registrationDate: data.registrationDate || data.createdAt?.slice(0, 10) || now.slice(0, 10),
     createdAt: data.createdAt ?? now,
     updatedAt: now,
   }
@@ -134,8 +135,9 @@ export function getPatientAge(patient) {
     }
   }
   // Fall back to manually entered age
+  if (patient.ageManual == null || patient.ageManual === '') return null
   const manual = Number(patient.ageManual)
-  return isNaN(manual) || manual <= 0 ? null : manual
+  return Number.isFinite(manual) && manual >= 0 ? manual : null
 }
 
 export function getPatientFullName(patient) {

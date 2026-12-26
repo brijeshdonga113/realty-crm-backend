@@ -1,43 +1,24 @@
 'use client'
-import { useState, useEffect, useCallback } from 'react'
+import { useCallback, useMemo } from 'react'
 import { followupService } from '@/services/followupService'
 import { useAuth } from '@/context/AuthContext'
+import { useLiveList } from './useLiveList'
 
-export function useFollowUps() {
+function subscribe(filter, callback, onError) {
+  return followupService.subscribe(callback, { ...filter, onError })
+}
+
+export function useFollowUps({ pendingOnly = false, patientId } = {}) {
   const { doctor } = useAuth()
-  const [followups, setFollowups] = useState([])
-  const [loading, setLoading]     = useState(true)
+  const filter = useMemo(() => ({ pendingOnly, patientId }), [pendingOnly, patientId])
+  const { items: followups, loading, error, fromCache } = useLiveList(subscribe, filter)
 
-  useEffect(() => {
-    if (!doctor) return
-    setLoading(true)
-    const unsub = followupService.subscribe((data) => {
-      setFollowups(data)
-      setLoading(false)
-    })
-    return () => unsub()
-  }, [doctor])
+  const add = useCallback(data => followupService.create({ ...data, doctorId: doctor?.id }), [doctor?.id])
+  // The listener includes local writes and rollbacks. Applying the result again
+  // could replace a newer snapshot or reinsert an item that left the query.
+  const markDone = useCallback(id => followupService.markDone(id), [])
+  const update = useCallback((id, patch) => followupService.update(id, patch), [])
+  const remove = useCallback(id => followupService.remove(id), [])
 
-  const add = useCallback(async (data) => {
-    return followupService.create({ ...data, doctorId: doctor?.id })
-  }, [doctor])
-
-  const markDone = useCallback(async (id) => {
-    const updated = await followupService.markDone(id)
-    setFollowups(prev => prev.map(f => f.id === id ? updated : f))
-    return updated
-  }, [])
-
-  const update = useCallback(async (id, patch) => {
-    const updated = await followupService.update(id, patch)
-    if (updated) setFollowups(prev => prev.map(f => f.id === id ? updated : f))
-    return updated
-  }, [])
-
-  const remove = useCallback(async (id) => {
-    await followupService.remove(id)
-    setFollowups(prev => prev.filter(f => f.id !== id))
-  }, [])
-
-  return { followups, loading, add, markDone, update, remove }
+  return { followups, loading, error, fromCache, add, markDone, update, remove }
 }

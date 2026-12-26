@@ -1,15 +1,46 @@
-import { dataStore } from '@/lib/dataStore'
+import { dataStore, getCurrentDoctorId } from '@/lib/dataStore'
+import { db } from '@/lib/firebase'
+import { collection, doc, getDocsFromServer, limit, orderBy, query, runTransaction, where } from 'firebase/firestore'
 import { createPatient } from '@/models/Patient'
 
 const COLLECTION   = 'patients'
 const COUNTER_KEY  = 'patientCounter'
 const COUNTER_START = 2001
 
-async function nextPatientNumber() {
-  const current = (await dataStore.getMeta(COUNTER_KEY)) ?? (COUNTER_START - 1)
-  const next    = current + 1
-  await dataStore.setMeta(COUNTER_KEY, next)
-  return next
+// Allocate on commit, never from the preview shown when the form opened.
+// Every allocation (including manual renumbering) writes the same counter so
+// concurrent transactions retry with the current value.
+async function saveWithNumber(id, data, creating) {
+  const doctorId = getCurrentDoctorId()
+  if (!doctorId) throw new Error('Not authenticated')
+  const patients = collection(db, 'users', doctorId, COLLECTION)
+  const patientRef = doc(patients, id)
+  const counterRef = doc(db, 'users', doctorId, 'meta', COUNTER_KEY)
+  return runTransaction(db, async tx => {
+    // Older forms allowed number edits without advancing the counter.
+    // A single indexed read repairs that gap on the next automatic allocation.
+    const [counter, previous, highest] = await Promise.all([
+      tx.get(counterRef),
+      creating ? null : tx.get(patientRef),
+      data.patientNumber == null
+        ? getDocsFromServer(query(patients, orderBy('patientNumber', 'desc'), limit(1)))
+        : null,
+    ])
+    if (!creating && !previous.exists()) throw new Error('Patient no longer available.')
+    const current = Math.max(Number(counter.data()?.value ?? COUNTER_START - 1),
+      Number(highest?.docs[0]?.data().patientNumber) || 0)
+    const patientNumber = data.patientNumber == null ? current + 1 : Number(data.patientNumber)
+    if (!Number.isSafeInteger(patientNumber) || patientNumber <= 0) throw new Error('Enter a valid patient number.')
+    if (data.patientNumber != null) {
+      const matches = await getDocsFromServer(query(patients, where('patientNumber', 'in', [patientNumber, String(patientNumber)])))
+      if (matches.docs.some(d => d.id !== id)) throw new Error('Patient number is already in use.')
+    }
+    const saved = { ...data, doctorId, patientNumber, updatedAt: new Date().toISOString() }
+    tx.set(counterRef, { value: Math.max(current, patientNumber) })
+    if (creating) tx.set(patientRef, saved)
+    else tx.update(patientRef, saved)
+    return { ...previous?.data(), ...saved, id }
+  })
 }
 
 export const patientService = {
@@ -22,41 +53,16 @@ export const patientService = {
     return dataStore.getById(COLLECTION, id)
   },
 
-  async search(query) {
-    const q = query.toLowerCase()
-    return dataStore.query(COLLECTION, p =>
-      p.firstName.toLowerCase().includes(q) ||
-      p.lastName.toLowerCase().includes(q) ||
-      p.phone.includes(q) ||
-      p.email.toLowerCase().includes(q) ||
-      p.nationalId?.toLowerCase().includes(q)
-    )
-  },
-
   async create(data) {
-    let patientNumber = data.patientNumber ? Number(data.patientNumber) : null
-    try {
-      if (patientNumber) {
-        // Keep the counter in sync: if the assigned number is >= current counter, advance it
-        const current = (await dataStore.getMeta(COUNTER_KEY)) ?? (COUNTER_START - 1)
-        if (patientNumber >= current + 1) {
-          await dataStore.setMeta(COUNTER_KEY, patientNumber)
-        }
-      } else {
-        patientNumber = await nextPatientNumber()
-      }
-    } catch {
-      // Counter update failed (e.g. Firestore rules) — use provided number or a timestamp fallback
-      patientNumber = patientNumber ?? (COUNTER_START + (Date.now() % 100000))
-    }
-    const patient = createPatient({ ...data, patientNumber })
-    const saved = await dataStore.create(COLLECTION, patient)
-
-    return saved
+    const patient = createPatient(data)
+    return saveWithNumber(patient.id, patient, true)
   },
 
   async update(id, patch) {
-    return dataStore.update(COLLECTION, id, patch)
+    if (patch.patientNumber != null) return saveWithNumber(id, patch, false)
+    const updated = await dataStore.update(COLLECTION, id, patch)
+    if (!updated) throw new Error('Patient no longer available.')
+    return updated
   },
 
   async remove(id) {
@@ -65,7 +71,7 @@ export const patientService = {
 
   async peekNextPatientNumber() {
     const current = (await dataStore.getMeta(COUNTER_KEY)) ?? (COUNTER_START - 1)
-    return current + 1
+    return Number(current) + 1
   },
 
   async getStats() {

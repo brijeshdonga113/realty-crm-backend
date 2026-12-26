@@ -10,6 +10,7 @@ export function createFollowUp(data = {}) {
     doctorId:    data.doctorId ?? '',
     patientId:   data.patientId ?? '',
     patientName: data.patientName ?? '',
+    phone:       data.phone ?? '',
     dueDate:     data.dueDate ?? '',        // YYYY-MM-DD
     dueTime:     data.dueTime ?? '',        // HH:MM, optional
     note:        data.note ?? '',

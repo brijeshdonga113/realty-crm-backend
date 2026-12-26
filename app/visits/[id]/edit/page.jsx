@@ -1,6 +1,8 @@
 'use client'
 import { useState, useEffect, useRef, Suspense } from 'react'
 import { useRouter, useParams } from 'next/navigation'
+import { localDateStr } from '@/lib/preferences'
+import AutoTextarea from '@/components/ui/AutoTextarea'
 import { AppLayout } from '@/components/layout/AppLayout'
 import { visitService } from '@/services/visitService'
 import { usePreferences } from '@/hooks/usePreferences'
@@ -68,7 +70,7 @@ function EditVisitForm() {
   const { pendingNav, confirmLeave, cancelLeave, guardedBack } = useUnsavedChangesGuard(isDirty)
 
   const addFollowUpDays = (days) => {
-    const d = new Date(Date.now() + days * 86400000).toISOString().slice(0, 10)
+    const d = localDateStr(days)
     set('followUpDate', d)
   }
 
@@ -157,7 +159,7 @@ function EditVisitForm() {
 
           <div>
             <label className="form-label">Chief Complaint <span className="text-red-500">*</span></label>
-            <input value={form.chiefComplaint} onChange={e => set('chiefComplaint', e.target.value)}
+            <AutoTextarea value={form.chiefComplaint} onChange={e => set('chiefComplaint', e.target.value)}
               placeholder="Patient's main concern" className="input-field"/>
           </div>
 
@@ -251,7 +253,7 @@ function EditVisitForm() {
               <input value={rx.frequency}   onChange={e => setRx(p => ({...p, frequency:   e.target.value}))} placeholder="Frequency"          className="input-field text-sm py-2"/>
               <input value={rx.duration}    onChange={e => setRx(p => ({...p, duration:    e.target.value}))} placeholder="Duration"            className="input-field text-sm py-2"/>
             </div>
-            <input value={rx.instructions} onChange={e => setRx(p => ({...p, instructions: e.target.value}))}
+            <AutoTextarea value={rx.instructions} onChange={e => setRx(p => ({...p, instructions: e.target.value}))}
               placeholder="Special instructions" className="input-field text-sm py-2 mb-2"/>
             <button type="button" onClick={() => {
               if (rx.medication.trim()) {

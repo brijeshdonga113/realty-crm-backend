@@ -1,6 +1,8 @@
 'use client'
 import { useState, useMemo } from 'react'
 import { useRouter } from 'next/navigation'
+import { useLocalDay } from '@/hooks/useLocalDay'
+import { localDateStr } from '@/lib/preferences'
 import { AppLayout } from '@/components/layout/AppLayout'
 import { useFollowUps } from '@/hooks/useFollowUps'
 import { usePatients } from '@/hooks/usePatients'
@@ -180,7 +182,7 @@ export default function FollowUpsPage() {
   const router = useRouter()
   const { doctor } = useAuth()
   const { formatDateFull } = usePreferences()
-  const { followups, loading, add, markDone } = useFollowUps()
+  const { followups, loading, add, markDone } = useFollowUps({ pendingOnly: true })
   const { patients }            = usePatients()
   const [reminderOpen, setReminderOpen] = useState(false)
 
@@ -200,7 +202,7 @@ export default function FollowUpsPage() {
   const allEntries = useMemo(() => {
     // General reminders (no patient) live only in Tasks
     return followups
-      .filter(f => f.status === 'pending' && !isGeneralReminder(f))
+      .filter(f => f.status === 'pending' && f.dueDate && !isGeneralReminder(f))
       .map(f => ({
         id:          f.id,
         patientId:   f.patientId,
@@ -219,8 +221,8 @@ export default function FollowUpsPage() {
       })
   }, [followups, patientPhoneMap])
 
-  const today    = new Date().toISOString().slice(0, 10)
-  const tomorrow = new Date(Date.now() + 86400000).toISOString().slice(0, 10)
+  const today    = useLocalDay()
+  const tomorrow = localDateStr(1)
 
   const displayed = useMemo(() => {
     let list = allEntries

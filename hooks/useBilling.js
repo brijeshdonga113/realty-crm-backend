@@ -4,7 +4,7 @@ import { billingService } from '@/services/billingService'
 import { dataStore } from '@/lib/dataStore'
 import { useAuth } from '@/context/AuthContext'
 
-export function useBilling() {
+export function useBilling({ sorted = true } = {}) {
   const { doctor } = useAuth()
   const [invoices, setInvoices] = useState([])
   const [loading, setLoading]   = useState(true)
@@ -14,12 +14,12 @@ export function useBilling() {
     if (!doctor) return
     setLoading(true)
     const unsub = dataStore.subscribe('invoices', (data) => {
-      setInvoices(data.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt)))
+      setInvoices(sorted ? data.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt)) : data)
       setLoading(false)
       setError(null)
     })
     return () => unsub()
-  }, [doctor])
+  }, [doctor, sorted])
 
   const add = useCallback(async (data) => {
     return billingService.create({ ...data, doctorId: doctor?.id })

@@ -2,6 +2,7 @@
 import { useCallback, useMemo, useState } from 'react'
 import { useAuth } from '@/context/AuthContext'
 import { useFollowUps } from '@/hooks/useFollowUps'
+import { useLocalDay } from './useLocalDay'
 import { usePatients } from '@/hooks/usePatients'
 import { localDateStr } from '@/lib/preferences'
 import { buildWAUrl, buildFollowUpWhatsAppMessage } from '@/lib/whatsapp'
@@ -19,11 +20,11 @@ function byDateTime(a, b) {
 // - upcomingReminders: own reminders scheduled after today
 export function useTasks() {
   const { doctor } = useAuth()
-  const { followups, loading, add, update, markDone, remove } = useFollowUps()
-  const { patients } = usePatients()
+  const { followups, loading, error, fromCache, add, update, markDone, remove } = useFollowUps({ pendingOnly: true })
+  const { patients, loading: patientsLoading, error: patientsError, fromCache: patientsCached } = usePatients({ sorted: false })
   const [busyId, setBusyId] = useState(null)
 
-  const today    = localDateStr()
+  const today    = useLocalDay()
   const lastDay  = localDateStr(MESSAGE_LEAD_DAYS)
 
   const phoneByPatient = useMemo(() => {
@@ -71,7 +72,7 @@ export function useTasks() {
   }, [add, update])
 
   return {
-    loading, patients, busyId,
+    today, followups, loading, error, fromCache, patients, patientsLoading, patientsError, patientsCached, busyId,
     messageTasks, dueReminders, upcomingReminders,
     count: messageTasks.length + dueReminders.length,
     sendMessage, markMessageSent, snooze, complete, deleteReminder, saveReminder,

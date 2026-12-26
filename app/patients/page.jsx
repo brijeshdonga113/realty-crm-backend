@@ -1,13 +1,15 @@
 'use client'
-import { useMemo, useState, useRef } from 'react'
+import { useMemo, useState, useRef, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
+import { localDateStr } from '@/lib/preferences'
 import { AppLayout } from '@/components/layout/AppLayout'
 import { Badge } from '@/components/ui/Badge'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { Modal } from '@/components/ui/Modal'
 import { usePatients } from '@/hooks/usePatients'
 import { useBilling } from '@/hooks/useBilling'
-import { useFollowUps } from '@/hooks/useFollowUps'
+import { followupService } from '@/services/followupService'
+import { createPatientSearch } from '@/lib/patientForm'
 import { useBlockedSlots } from '@/hooks/useBlockedSlots'
 import { useAuth } from '@/context/AuthContext'
 import { getPatientAge, getPatientInitials } from '@/models/Patient'
@@ -17,12 +19,13 @@ import { exportPatientsCsv, importPatientsCsv, CSV_HEADERS } from '@/lib/patient
 import { patientService } from '@/services/patientService'
 import { visitService } from '@/services/visitService'
 
+const PAGE_SIZE = 50
+
 export default function PatientsPage() {
   const router = useRouter()
   const { doctor } = useAuth()
-  const { patients, loading, remove, search } = usePatients()
-  const { invoices } = useBilling()
-  const { add: addFollowUp } = useFollowUps()
+  const { patients, loading, error, remove } = usePatients()
+  const { invoices } = useBilling({ sorted: false })
   const { blockedSlots }     = useBlockedSlots()
   const [query, setQuery]               = useState('')
   const [deleteId, setDeleteId]         = useState(null)
@@ -84,16 +87,16 @@ Now here is the patient data to convert:
   const handleExport = async () => {
     setExporting(true)
     try {
-      // Fetch all visits for all patients in parallel
+      // Include all matching rows, even those below the current display limit.
       const allVisits = (await Promise.all(
-        patients.map(p => visitService.getForPatient(p.id).catch(() => []))
+        filtered.map(p => visitService.getForPatient(p.id).catch(() => []))
       )).flat()
-      const csv = exportPatientsCsv(patients, allVisits)
+      const csv = exportPatientsCsv(filtered, allVisits)
       const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' })
       const url  = URL.createObjectURL(blob)
       const a    = document.createElement('a')
       a.href     = url
-      a.download = `patients-export-${new Date().toISOString().slice(0, 10)}.csv`
+      a.download = `patients-export-${localDateStr()}.csv`
       a.click()
       URL.revokeObjectURL(url)
     } finally {
@@ -110,7 +113,7 @@ Now here is the patient data to convert:
     try {
       const text = await file.text()
       const { patientMap, visitMap } = importPatientsCsv(text)
-      // Fetch ALL patients fresh — bypasses the search-filtered `patients` state
+      // Check against the latest server records before importing.
       const allExisting = await patientService.getAll()
       const existingKeys = new Set(
         allExisting.map(p => {
@@ -211,9 +214,10 @@ Now here is the patient data to convert:
     return map
   }, [invoices])
 
-  const handleSearch = (q) => { setQuery(q); search(q) }
+  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE)
+  useEffect(() => setVisibleCount(PAGE_SIZE), [query, filterStatus, activeFilters, sortKey, sortDir, doctor?.id])
 
-  const tomorrow = new Date(Date.now() + 86400000).toISOString().slice(0, 10)
+  const tomorrow = localDateStr(1)
 
   const openFollowUp = (e, patient) => {
     e.stopPropagation()
@@ -225,7 +229,7 @@ Now here is the patient data to convert:
     if (!followUpPatient || !followUpForm.dueDate) return
     setFollowUpSaving(true)
     try {
-      await addFollowUp({
+      await followupService.create({
         patientId:   followUpPatient.id,
         patientName: `${followUpPatient.firstName} ${followUpPatient.lastName}`,
         dueDate:     followUpForm.dueDate,
@@ -243,8 +247,11 @@ Now here is the patient data to convert:
     else { setSortKey(key); setSortDir('asc') }
   }
 
+  const search = useMemo(() => createPatientSearch(patients), [patients])
+  const matches = useMemo(() => search(query), [search, query])
   const filtered = useMemo(() => {
-    let list = filterStatus === 'all' ? patients : patients.filter(p => p.status === filterStatus)
+    let list = matches
+    if (filterStatus !== 'all') list = list.filter(p => p.status === filterStatus)
     if (activeFilters.gender.length > 0)
       list = list.filter(p => activeFilters.gender.includes(p.gender))
     if (activeFilters.source.length > 0)
@@ -271,7 +278,7 @@ Now here is the patient data to convert:
       if (av > bv) return sortDir === 'asc' ? 1 : -1
       return 0
     })
-  }, [patients, filterStatus, sortKey, sortDir, billCountByPatient, activeFilters])
+  }, [matches, filterStatus, sortKey, sortDir, billCountByPatient, activeFilters])
 
   return (
     <AppLayout
@@ -330,12 +337,13 @@ Now here is the patient data to convert:
             <svg className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0"/>
             </svg>
-            <input value={query} onChange={e => handleSearch(e.target.value)}
-              placeholder="Search patients by name, phone, email…" className="input-field pl-9"/>
+            <input value={query} onChange={e => setQuery(e.target.value)}
+              placeholder="Search by name, phone, email or patient number…" className="input-field pl-9"/>
           </div>
           <select value={filterStatus} onChange={e => setFilterStatus(e.target.value)} className="input-field w-40">
             <option value="all">All Patients</option>
             <option value="active">Active</option>
+            <option value="draft">Draft</option>
             <option value="inactive">Inactive</option>
             <option value="deceased">Deceased</option>
           </select>
@@ -464,7 +472,9 @@ Now here is the patient data to convert:
         )}
       </div>
 
-      {loading ? (
+      {error ? (
+        <p role="alert" className="text-center text-red-600 py-10">Could not load patients. Please reload to retry.</p>
+      ) : loading ? (
         <div className="flex items-center justify-center py-20 text-gray-400 text-sm gap-3">
           <svg className="animate-spin w-5 h-5" fill="none" viewBox="0 0 24 24">
             <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"/>
@@ -500,8 +510,8 @@ Now here is the patient data to convert:
                     { label: '',             key: null,     cls: '',     col: 'whatsapp' },
                     { label: '',             key: null,     cls: '',     col: 'followup' },
                     { label: '',             key: null,     cls: 'pr-4', col: null },
-                  ].filter(c => c.col === null || visibleCols[c.col]).map(({ label, key, cls }) => (
-                    <th key={label || key || Math.random()}
+                  ].filter(c => c.col === null || visibleCols[c.col]).map(({ label, key, cls, col }) => (
+                    <th key={label || col || "actions"}
                       className={`px-4 py-3 text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wide text-left ${cls ?? ''} ${key ? 'cursor-pointer select-none hover:text-gray-700 dark:hover:text-gray-200' : ''}`}
                       onClick={key ? () => handleSort(key) : undefined}>
                       <span className="inline-flex items-center gap-1">
@@ -518,7 +528,8 @@ Now here is the patient data to convert:
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-50 dark:divide-gray-700">
-                {filtered.map(patient => {
+                {filtered.slice(0, visibleCount).map(patient => {
+                  const age = getPatientAge(patient)
                   const visitCount = billCountByPatient[patient.id] ?? 0
                   const waPhone = patient.phone
                   return (
@@ -539,14 +550,14 @@ Now here is the patient data to convert:
                             <span className="text-primary-700 dark:text-primary-300 font-semibold text-sm">{getPatientInitials(patient)}</span>
                           </div>
                           <div>
-                            <p className="text-sm font-semibold text-gray-900 dark:text-white">{patient.firstName} {patient.lastName}</p>
+                            <p className="text-sm font-semibold text-gray-900 dark:text-white">{patient.firstName} {patient.lastName} {patient.status === 'draft' && <Badge label="Draft" color="yellow"/>}</p>
                             <p className="text-xs text-gray-400 dark:text-gray-500">{patient.email || patient.nationalId || '—'}</p>
                           </div>
                         </div>
                       </td>
                       {visibleCols.ageGender && (
                         <td className="px-4 py-3.5 text-sm text-gray-600 dark:text-gray-300">
-                          {getPatientAge(patient) != null ? `${getPatientAge(patient)} yrs` : '—'} / {patient.gender}
+                          {age != null ? `${age} yrs` : '—'} / {patient.gender}
                         </td>
                       )}
                       {visibleCols.source && (
@@ -648,6 +659,12 @@ Now here is the patient data to convert:
               </tbody>
             </table>
           </div>
+          {filtered.length > visibleCount && (
+            <button type="button" onClick={() => setVisibleCount(count => count + PAGE_SIZE)}
+              className="block mx-auto mt-4 text-sm font-semibold text-primary-600 dark:text-primary-400">
+              Show more patients ({visibleCount} of {filtered.length})
+            </button>
+          )}
         </>
       )}
 
@@ -674,7 +691,7 @@ Now here is the patient data to convert:
                 <input
                   type="date"
                   value={followUpForm.dueDate}
-                  min={new Date().toISOString().slice(0, 10)}
+                  min={localDateStr()}
                   onChange={e => setFollowUpForm(f => ({ ...f, dueDate: e.target.value }))}
                   className="input-field"
                 />

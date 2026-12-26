@@ -222,7 +222,7 @@ export default function LoginPage() {
                 </div>
               )}
 
-              <form onSubmit={handleSubmit} className="space-y-5">
+              <form method="post" onSubmit={handleSubmit} className="space-y-5">
                 <div>
                   <label className="form-label">Email Address</label>
                   <input
@@ -272,7 +272,7 @@ export default function LoginPage() {
                   </div>
                 </div>
 
-                <button type="submit" className="btn-primary" disabled={loading}>
+                <button type="submit" className="btn-primary" disabled={loading || authLoading}>
                   {loading ? (
                     <span className="flex items-center justify-center gap-2">
                       <svg className="animate-spin w-4 h-4" fill="none" viewBox="0 0 24 24">

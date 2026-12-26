@@ -5,16 +5,16 @@ import { useRouter } from 'next/navigation'
 import { AppLayout } from '@/components/layout/AppLayout'
 import { Badge } from '@/components/ui/Badge'
 import { useAuth } from '@/context/AuthContext'
-import { useReports } from '@/hooks/useReports'
+import { useLiveList } from '@/hooks/useLiveList'
+import { dashboardFollowUps, dashboardVisits } from '@/lib/dashboard'
+import { visitService } from '@/services/visitService'
 import { useAppointments } from '@/hooks/useAppointments'
-import { useFollowUps } from '@/hooks/useFollowUps'
 import { usePreferences } from '@/hooks/usePreferences'
 import { useToast } from '@/components/ui/Toast'
 import { AddReminderModal } from '@/components/AddReminderModal'
 import { localDateStr } from '@/lib/preferences'
 import { formatTime } from '@/lib/booking'
 import { dataStore } from '@/lib/dataStore'
-import { isGeneralReminder } from '@/lib/reminders'
 import { useTasks } from '@/hooks/useTasks'
 import { TasksPanel } from '@/components/tasks/TasksPanel'
 
@@ -120,22 +120,30 @@ function StatCard({ label, value, sub, color, icon, href }) {
 export default function DashboardPage() {
   const { doctor, isReceptionist, activeBranch, activeManagedDoctor } = useAuth()
   const router = useRouter()
-  const { formatCurrency, formatDate } = usePreferences()
-  const { update: updateAppt } = useAppointments()
-  const { add: addFollowUp, followups: liveFollowups } = useFollowUps()
+  const { formatDate } = usePreferences()
   const tasks = useTasks()
-  const { success: toastSuccess } = useToast()
+  const { today: todayStr, patients, followups, saveReminder } = tasks
+  const tomorrowStr = localDateStr(1)
+  const twoDaysStr = localDateStr(2)
+  const { appointments, update: updateAppt, loading: apptsLoading, error: apptsError, fromCache: apptsCached } = useAppointments(todayStr)
+  const visits = useLiveList(visitService.subscribeDashboard, todayStr)
+  const { success: toastSuccess, error: toastError } = useToast()
   const [markingDone, setMarkingDone] = useState(null)
   const [reminderOpen, setReminderOpen] = useState(false)
 
   useEffect(() => {
     if (doctor?.isAdmin) router.replace('/admin')
-  }, [doctor?.isAdmin])
-  const { stats, rawAppointments: appointments, rawPatients: patients, rawVisits: visits, loading: reportLoading } = useReports()
+  }, [doctor?.isAdmin, router])
 
   async function handleMarkDone(appt) {
     setMarkingDone(appt.id)
-    try { await updateAppt(appt.id, { status: 'completed' }) } finally { setMarkingDone(null) }
+    try {
+      await updateAppt(appt.id, { status: 'completed' })
+    } catch {
+      toastError('Could not mark the appointment done. Please try again.')
+    } finally {
+      setMarkingDone(null)
+    }
   }
 
   const [layout, setLayout]         = useState(DEFAULT_LAYOUT)
@@ -147,8 +155,14 @@ export default function DashboardPage() {
 
   // Load saved layout from Firestore
   useEffect(() => {
-    if (!doctor) return
+    if (!doctor?.id) return
+    let active = true
+    setLayout(DEFAULT_LAYOUT)
+    setDraftLayout(DEFAULT_LAYOUT)
+    setCustomizing(false)
+    setReminderOpen(false)
     dataStore.getMeta('dashboardLayout').then(saved => {
+      if (!active) return
       if (saved?.widgets?.length) {
         // Merge saved with WIDGET_DEFS in case new widgets were added
         const savedIds = saved.widgets.map(w => w.id)
@@ -160,18 +174,22 @@ export default function DashboardPage() {
         setDraftLayout(merged)
       }
     }).catch(() => {})
-  }, [doctor])
+    return () => { active = false }
+  }, [doctor?.id])
 
-  const todayStr    = localDateStr()
-  const tomorrowStr = localDateStr(1)
-  const twoDaysStr  = localDateStr(2)
+  const todayAppts = useMemo(() => appointments.filter(a => a.date === todayStr && a.status !== 'cancelled'), [appointments, todayStr])
+  const { todayVisits, recent } = useMemo(() => dashboardVisits(visits.items, todayStr), [visits.items, todayStr])
+  const { overdue, dueToday, tomorrowFollowups, twoDayFollowups, upcoming } = useMemo(
+    () => dashboardFollowUps(followups, todayStr, tomorrowStr, twoDaysStr),
+    [followups, todayStr, tomorrowStr, twoDaysStr]
+  )
+  const scheduleLoading = apptsLoading || visits.loading
+  const scheduleError = apptsError || visits.error
+  const syncing = apptsCached || visits.fromCache || tasks.fromCache || tasks.patientsCached
+  const unavailable = [
+    apptsError && 'appointments', visits.error && 'visits', tasks.error && 'follow-ups', tasks.patientsError && 'patients',
+  ].filter(Boolean)
 
-  const todayAppts        = useMemo(() => appointments.filter(a => a.date === todayStr && a.status !== 'cancelled'), [appointments, todayStr])
-  const todayVisits       = useMemo(() => (visits || []).filter(v =>
-    v.status !== 'draft' && String(v.visitDate || '').slice(0, 10) === todayStr
-  ), [visits, todayStr])
-  const tomorrowFollowups = useMemo(() => liveFollowups.filter(f => f.dueDate === tomorrowStr && f.status === 'pending' && !isGeneralReminder(f)), [liveFollowups, tomorrowStr])
-  const twoDayFollowups   = useMemo(() => liveFollowups.filter(f => f.dueDate === twoDaysStr  && f.status === 'pending' && !isGeneralReminder(f)), [liveFollowups, twoDaysStr])
   // Today's Patients: only people who are actually booked or already seen.
   // Expected follow-ups and reminders moved to the Tasks tab.
   const todaySchedule     = useMemo(() => {
@@ -179,7 +197,7 @@ export default function DashboardPage() {
     const appts = todayAppts
       .filter(a => !visitApptIds.has(a.id))
       .map(a => ({ kind: 'appointment', id: a.id, time: a.time || '', data: a }))
-    const visitItems = todayVisits.map(v => ({ kind: 'visit', id: v.id, time: timeFromIso(v.visitDate), data: v }))
+    const visitItems = todayVisits.map(v => ({ kind: 'visit', id: v.id, time: timeFromIso(v.createdAt || v.visitDate), data: v }))
     return [...appts, ...visitItems]
       .sort((a, b) => sortTime(a.time).localeCompare(sortTime(b.time)))
   }, [todayAppts, todayVisits])
@@ -199,7 +217,7 @@ export default function DashboardPage() {
   }
 
   const handleReminderSave = async (data) => {
-    await addFollowUp(data)
+    await saveReminder(data)
     const when = data.dueDate === todayStr
       ? 'today'
       : data.dueDate === tomorrowStr
@@ -266,25 +284,19 @@ export default function DashboardPage() {
   // ─── Widget renderers ─────────────────────────────────────────────────────
 
   function renderStats() {
-    if (reportLoading) return (
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        {[1,2,3,4].map(i => (
-          <div key={i} className="bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700 p-5 animate-pulse h-28"/>
-        ))}
-      </div>
-    )
+    const followupsReady = !tasks.loading && !tasks.error
     return (
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <StatCard label="Total Patients" color="teal" href="/patients" value={patients.length} sub="Registered"
+        <StatCard label="Total Patients" color="teal" href="/patients" value={tasks.patientsLoading ? '…' : tasks.patientsError ? '—' : patients.length} sub="Registered"
           icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/></svg>}
         />
-        <StatCard label="Today's Visits" color="green" href="/appointments" value={stats?.visits?.todayCount ?? 0} sub={`${stats?.appointments?.todayCount ?? 0} appointments`}
+        <StatCard label="Today's Visits" color="green" href="/appointments" value={visits.loading ? '…' : visits.error ? '—' : todayVisits.length} sub={!apptsLoading && !apptsError && `${todayAppts.length} appointments`}
           icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/></svg>}
         />
-        <StatCard label="Follow-ups Due" color="orange" href="/follow-ups" value={(stats?.followups?.todayCount ?? 0) + (stats?.followups?.overdueCount ?? 0)} sub={`${stats?.followups?.overdueCount ?? 0} overdue · ${stats?.followups?.todayCount ?? 0} today`}
+        <StatCard label="Follow-ups Due" color="orange" href="/follow-ups" value={followupsReady ? overdue + dueToday : tasks.error ? '—' : '…'} sub={followupsReady && `${overdue} overdue · ${dueToday} today`}
           icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>}
         />
-        <StatCard label="Tomorrow Follow-ups" color="accent" href="/follow-ups" value={stats?.followups?.tomorrowCount ?? 0} sub={`${stats?.followups?.upcomingCount ?? 0} upcoming total`}
+        <StatCard label="Tomorrow Follow-ups" color="accent" href="/follow-ups" value={followupsReady ? tomorrowFollowups.length : tasks.error ? '—' : '…'} sub={followupsReady && `${upcoming} after tomorrow`}
           icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>}
         />
       </div>
@@ -292,6 +304,7 @@ export default function DashboardPage() {
   }
 
   function renderTasks() {
+    if (tasks.error) return <p className="p-6 text-sm text-gray-500">Tasks unavailable.</p>
     return <TasksPanel tasks={tasks} />
   }
 
@@ -321,7 +334,11 @@ export default function DashboardPage() {
               <button onClick={() => router.push(scheduleTab === 'tasks' ? '/tasks' : '/appointments')} className="text-sm text-primary-600 dark:text-primary-400 hover:underline font-medium">View all</button>
             </div>
           </div>
-          {scheduleTab === 'tasks' ? renderTasks() : todaySchedule.length === 0 ? (
+          {scheduleTab === 'tasks' ? renderTasks() : scheduleLoading && !todaySchedule.length ? (
+            <p className="p-6 text-sm text-gray-500">Loading today’s schedule…</p>
+          ) : scheduleError && !todaySchedule.length ? (
+            <p className="p-6 text-sm text-gray-500">Schedule unavailable.</p>
+          ) : todaySchedule.length === 0 ? (
             <div className="px-6 py-10 text-center">
               <p className="text-sm font-medium text-gray-600 dark:text-gray-400">Nothing scheduled today</p>
               <p className="text-xs text-gray-400 dark:text-gray-500 mt-1">Today's appointments and recorded visits show here. Reminders and follow-up messages are under Tasks.</p>
@@ -401,87 +418,75 @@ export default function DashboardPage() {
   }
 
   function renderFollowups() {
-    if (!tomorrowFollowups.length && !(stats?.followups?.tomorrowCount > 0)) return null
+    if (!tomorrowFollowups.length) return null
     return (
       <div className="grid grid-cols-1 gap-6">
         <div className="bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700 shadow-sm">
           <div className="px-6 py-4 border-b border-yellow-100 dark:border-yellow-900/30 flex items-center justify-between bg-yellow-50/40 dark:bg-yellow-900/10 rounded-t-xl">
             <div className="flex items-center gap-2">
               <h3 className="font-semibold text-gray-900 dark:text-white">Follow-ups Tomorrow</h3>
-              {tomorrowFollowups.length > 0 && (
-                <span className="text-xs font-bold px-2 py-0.5 bg-yellow-100 dark:bg-yellow-900/40 text-yellow-700 dark:text-yellow-300 rounded-full">
-                  {tomorrowFollowups.length}
-                </span>
-              )}
+              <span className="text-xs font-bold px-2 py-0.5 bg-yellow-100 dark:bg-yellow-900/40 text-yellow-700 dark:text-yellow-300 rounded-full">
+                {tomorrowFollowups.length}
+              </span>
             </div>
             <button onClick={() => router.push('/follow-ups')} className="text-sm text-primary-600 dark:text-primary-400 hover:underline font-medium">View all</button>
           </div>
-          {tomorrowFollowups.length === 0 ? (
-            <div className="px-6 py-8 text-center text-sm text-gray-400 dark:text-gray-500">No follow-ups tomorrow.</div>
-          ) : (
-            <div className="divide-y divide-gray-50 dark:divide-gray-700">
-              {tomorrowFollowups.map(f => (
-                <div key={f.id} className="px-6 py-3.5 flex items-center gap-3 cursor-pointer hover:bg-gray-50/60 dark:hover:bg-gray-700/50 transition-colors"
-                  onClick={() => f.patientId && router.push(`/patients/${f.patientId}`)}>
-                  <div className="w-8 h-8 bg-yellow-100 dark:bg-yellow-900/30 rounded-full flex items-center justify-center flex-shrink-0">
-                    <span className="text-yellow-700 dark:text-yellow-300 font-semibold text-xs">
-                      {(f.patientName||'').split(' ').map(n=>n[0]).join('').slice(0,2).toUpperCase()||'?'}
-                    </span>
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <p className="text-sm font-semibold text-gray-900 dark:text-white truncate">{f.patientName}</p>
-                    <p className="text-xs text-gray-400 dark:text-gray-500 truncate">{f.note || 'Follow-up visit'}</p>
-                  </div>
-                  <div className="flex items-center gap-2 flex-shrink-0">
-                    {f.dueTime && <span className="text-xs font-medium text-gray-600 dark:text-gray-300">{formatTime(f.dueTime)}</span>}
-                    <span className="text-xs font-semibold px-2 py-0.5 bg-yellow-100 dark:bg-yellow-900/30 text-yellow-700 dark:text-yellow-300 rounded-full">Tomorrow</span>
-                  </div>
+          <div className="divide-y divide-gray-50 dark:divide-gray-700">
+            {tomorrowFollowups.map(f => (
+              <div key={f.id} className="px-6 py-3.5 flex items-center gap-3 cursor-pointer hover:bg-gray-50/60 dark:hover:bg-gray-700/50 transition-colors"
+                onClick={() => f.patientId && router.push(`/patients/${f.patientId}`)}>
+                <div className="w-8 h-8 bg-yellow-100 dark:bg-yellow-900/30 rounded-full flex items-center justify-center flex-shrink-0">
+                  <span className="text-yellow-700 dark:text-yellow-300 font-semibold text-xs">
+                    {(f.patientName||'').split(' ').map(n=>n[0]).join('').slice(0,2).toUpperCase()||'?'}
+                  </span>
                 </div>
-              ))}
-            </div>
-          )}
+                <div className="flex-1 min-w-0">
+                  <p className="text-sm font-semibold text-gray-900 dark:text-white truncate">{f.patientName}</p>
+                  <p className="text-xs text-gray-400 dark:text-gray-500 truncate">{f.note || 'Follow-up visit'}</p>
+                </div>
+                <div className="flex items-center gap-2 flex-shrink-0">
+                  {f.dueTime && <span className="text-xs font-medium text-gray-600 dark:text-gray-300">{formatTime(f.dueTime)}</span>}
+                  <span className="text-xs font-semibold px-2 py-0.5 bg-yellow-100 dark:bg-yellow-900/30 text-yellow-700 dark:text-yellow-300 rounded-full">Tomorrow</span>
+                </div>
+              </div>
+            ))}
+          </div>
         </div>
       </div>
     )
   }
 
   function renderFollowupsTwoDays() {
-    if (!twoDayFollowups.length && !(stats?.followups?.twoDaysCount > 0)) return null
+    if (!twoDayFollowups.length) return null
     return (
       <div className="bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700 shadow-sm">
         <div className="px-6 py-4 border-b border-gray-100 dark:border-gray-700 flex items-center justify-between">
           <div className="flex items-center gap-2">
             <h3 className="font-semibold text-gray-900 dark:text-white">Follow-ups in 2 Days</h3>
             <span className="text-xs font-semibold px-2 py-0.5 bg-purple-100 dark:bg-purple-900/30 text-purple-700 dark:text-purple-300 rounded-full">
-              {stats?.followups?.twoDaysCount ?? twoDayFollowups.length}
+              {twoDayFollowups.length}
             </span>
           </div>
           <button onClick={() => router.push('/follow-ups')} className="text-sm text-primary-600 dark:text-primary-400 hover:underline font-medium">View all</button>
         </div>
-        {twoDayFollowups.length === 0 ? (
-          <div className="px-6 py-6 text-center text-sm text-gray-400 dark:text-gray-500">
-            Follow-ups from visits are included in the count above.
-          </div>
-        ) : (
-          <div className="divide-y divide-gray-50 dark:divide-gray-700">
-            {twoDayFollowups.map(f => (
-              <div key={f.id} className="px-6 py-4 flex items-center gap-4">
-                <div className="w-9 h-9 bg-purple-100 dark:bg-purple-900/30 rounded-full flex items-center justify-center flex-shrink-0">
-                  <svg className="w-4 h-4 text-purple-600 dark:text-purple-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/>
-                  </svg>
-                </div>
-                <div className="flex-1 min-w-0">
-                  <p className="text-sm font-semibold text-gray-900 dark:text-white truncate">{f.patientName}</p>
-                  <p className="text-xs text-gray-400 dark:text-gray-500 truncate">{f.note || 'Scheduled follow-up'}</p>
-                </div>
-                  <p className="text-xs font-medium text-purple-600 dark:text-purple-400 flex-shrink-0">
-                    {formatDate(f.dueDate)}{f.dueTime ? ` · ${formatTime(f.dueTime)}` : ''}
-                  </p>
+        <div className="divide-y divide-gray-50 dark:divide-gray-700">
+          {twoDayFollowups.map(f => (
+            <div key={f.id} className="px-6 py-4 flex items-center gap-4">
+              <div className="w-9 h-9 bg-purple-100 dark:bg-purple-900/30 rounded-full flex items-center justify-center flex-shrink-0">
+                <svg className="w-4 h-4 text-purple-600 dark:text-purple-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                </svg>
               </div>
-            ))}
-          </div>
-        )}
+              <div className="flex-1 min-w-0">
+                <p className="text-sm font-semibold text-gray-900 dark:text-white truncate">{f.patientName}</p>
+                <p className="text-xs text-gray-400 dark:text-gray-500 truncate">{f.note || 'Scheduled follow-up'}</p>
+              </div>
+                <p className="text-xs font-medium text-purple-600 dark:text-purple-400 flex-shrink-0">
+                  {formatDate(f.dueDate)}{f.dueTime ? ` · ${formatTime(f.dueTime)}` : ''}
+                </p>
+            </div>
+          ))}
+        </div>
       </div>
     )
   }
@@ -493,14 +498,16 @@ export default function DashboardPage() {
           <h3 className="font-semibold text-gray-900 dark:text-white">Recent Visits</h3>
           <button onClick={() => router.push('/patients')} className="text-sm text-primary-600 dark:text-primary-400 hover:underline font-medium">View patients</button>
         </div>
-        {!stats?.visits?.recent?.length ? (
+        {visits.error || visits.loading ? (
+          <p className="p-6 text-sm text-gray-500">{visits.error ? 'Visits unavailable.' : 'Loading recent visits…'}</p>
+        ) : !recent.length ? (
           <div className="px-6 py-10 text-center">
             <p className="text-sm font-medium text-gray-600 dark:text-gray-400">No visits recorded yet</p>
             <p className="text-xs text-gray-400 dark:text-gray-500 mt-1">Open a patient profile to record a visit.</p>
           </div>
         ) : (
           <div className="divide-y divide-gray-50 dark:divide-gray-700">
-            {stats.visits.recent.map(v => (
+            {recent.map(v => (
               <div key={v.id} onClick={() => router.push(`/patients/${v.patientId}`)}
                 className="px-6 py-4 flex items-center gap-4 cursor-pointer hover:bg-gray-50/60 dark:hover:bg-gray-700/50 transition-colors">
                 <div className="w-9 h-9 bg-primary-100 dark:bg-primary-900/40 rounded-full flex items-center justify-center flex-shrink-0">
@@ -729,9 +736,10 @@ export default function DashboardPage() {
                 : `Good day, Dr. ${doctor?.firstName} ${doctor?.lastName}!`}
             </h2>
             <p className="text-primary-100 text-sm">
-              {stats
-                ? `${stats.appointments.todayCount} appointment${stats.appointments.todayCount !== 1 ? 's' : ''} · ${stats.visits?.todayCount ?? 0} visit${stats.visits?.todayCount !== 1 ? 's' : ''} today.`
-                : 'Loading your clinic overview…'}
+              {scheduleError ? 'Some schedule data is unavailable.' : scheduleLoading
+                ? 'Loading your clinic overview…'
+                : `${todayAppts.length} appointment${todayAppts.length !== 1 ? 's' : ''} · ${todayVisits.length} visit${todayVisits.length !== 1 ? 's' : ''} today.`}
+              {syncing && <span role="status"> Showing cached data while syncing…</span>}
             </p>
           </div>
 
@@ -760,6 +768,11 @@ export default function DashboardPage() {
           ) : null}
         </div>
 
+        {unavailable.length > 0 && (
+          <p role="alert" className="text-sm text-amber-700 dark:text-amber-300">
+            Could not load {unavailable.join(', ')}. <button className="underline" onClick={() => window.location.reload()}>Retry</button>
+          </p>
+        )}
         {/* Customizable widgets in saved order */}
         {layout.filter(w => w.visible).map(item => {
           const content = renderWidget(item.id)

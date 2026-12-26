@@ -1,6 +1,7 @@
 'use client'
 import { useState, useMemo, useEffect, Suspense } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
+import { localDateStr } from '@/lib/preferences'
 import { AppLayout } from '@/components/layout/AppLayout'
 import { useAppointments } from '@/hooks/useAppointments'
 import { usePatients } from '@/hooks/usePatients'
@@ -27,7 +28,6 @@ function NewAppointmentForm() {
   const router            = useRouter()
   const searchParams      = useSearchParams()
   const { doctor }            = useAuth()
-  const { add, appointments } = useAppointments()
 
   useEffect(() => {
     if (doctor?.viewOnly) router.replace('/appointments')
@@ -45,7 +45,7 @@ function NewAppointmentForm() {
   const [saveError, setSaveError] = useState('')
   const [form, setForm] = useState({
     patientId:       searchParams.get('patientId') ?? '',
-    date:            new Date().toISOString().slice(0, 10),
+    date:            localDateStr(),
     time:            '09:00',
     durationMinutes: '30',
     type:            'consultation',
@@ -54,6 +54,7 @@ function NewAppointmentForm() {
     status:          'scheduled',
   })
 
+  const { add, appointments } = useAppointments(form.date)
   const selectedPatient = patients.find(p => p.id === form.patientId)
 
   const clashes = useMemo(() => {

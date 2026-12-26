@@ -19,7 +19,7 @@ function alertKey(f, at) { return `${f.id}@${at.getTime()}` }
 export function ReminderAlerts() {
   const { doctor } = useAuth()
   const router = useRouter()
-  const { followups, update, markDone } = useFollowUps()
+  const { followups, update, markDone } = useFollowUps({ pendingOnly: true })
   const [now, setNow]   = useState(() => Date.now())
   const [busy, setBusy] = useState(false)
   const [perm, setPerm] = useState(() => (typeof Notification !== 'undefined' ? Notification.permission : 'unsupported'))

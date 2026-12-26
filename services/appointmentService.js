@@ -1,4 +1,5 @@
 import { dataStore } from '@/lib/dataStore'
+import { localDateStr } from '@/lib/preferences'
 import { createAppointment } from '@/models/Appointment'
 import { notificationService } from './notificationService'
 import { NOTIFICATION_TYPES } from '@/models/Notification'
@@ -51,7 +52,7 @@ export const appointmentService = {
   },
 
   async getUpcoming(limit = 10) {
-    const today = new Date().toISOString().slice(0, 10)
+    const today = localDateStr()
     const all = await dataStore.query(COLLECTION, a =>
       a.date >= today && a.status !== 'cancelled' && a.status !== 'completed'
     )
@@ -61,9 +62,9 @@ export const appointmentService = {
   },
 
   async getTodayCount() {
-    const today = new Date().toISOString().slice(0, 10)
+    const today = localDateStr()
     const list = await dataStore.getWhere(COLLECTION, 'date', '==', today)
-    return list.length
+    return list.filter(a => a.status !== 'cancelled').length
   },
 
   async create(data) {
@@ -87,8 +88,8 @@ export const appointmentService = {
   },
 
   async update(id, patch) {
-    const existing = await dataStore.getById(COLLECTION, id)
-    const updated  = await dataStore.update(COLLECTION, id, patch)
+    const updated = await dataStore.update(COLLECTION, id, patch)
+    if (!updated) throw new Error('Appointment no longer available.')
 
     // Sync update to Google Calendar
     gcalSync(async () => {
@@ -129,8 +130,8 @@ export const appointmentService = {
 
   async getStats() {
     const all   = await dataStore.getAll(COLLECTION)
-    const today = new Date().toISOString().slice(0, 10)
-    const todayCount     = all.filter(a => a.date === today).length
+    const today = localDateStr()
+    const todayCount     = all.filter(a => a.date === today && a.status !== 'cancelled').length
     const completedCount = all.filter(a => a.status === 'completed').length
     const noShowCount    = all.filter(a => a.status === 'no_show').length
     const upcomingCount  = all.filter(a => a.date >= today && a.status === 'scheduled').length

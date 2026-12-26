@@ -1,6 +1,7 @@
 'use client'
-import { useState, useEffect, useRef, useCallback } from 'react'
+import { useState, useEffect, useRef, useCallback, useMemo } from 'react'
 import { useRouter } from 'next/navigation'
+import { createPatientSearch } from '@/lib/patientForm'
 import { dataStore } from '@/lib/dataStore'
 import { useAuth } from '@/context/AuthContext'
 import { useNavigationGuard } from '@/context/NavigationGuardContext'
@@ -46,7 +47,12 @@ export function GlobalSearch() {
       iReady = true
       markReady()
     })
-    return () => { unsubP(); unsubI() }
+    return () => {
+      unsubP()
+      unsubI()
+      setPatients([])
+      setInventory([])
+    }
   }, [open, doctor])
 
   // ⌘K / Ctrl+K global shortcut
@@ -71,26 +77,19 @@ export function GlobalSearch() {
 
   const q = query.toLowerCase().trim()
 
-  const qDigits = q.replace(/\D/g, '')
-
-  const matchedPatients = patients.filter(p => {
-    if (!q) return false
-    const fullName = `${p.firstName || ''} ${p.lastName || ''}`.toLowerCase()
-    if (fullName.includes(q)) return true
-    if (p.email && p.email.toLowerCase().includes(q)) return true
-    if (qDigits && p.phone && p.phone.replace(/\D/g, '').includes(qDigits)) return true
-    if (p.patientNumber && String(p.patientNumber).includes(q)) return true
-    return false
-  }).slice(0, 6)
-
-  const matchedInventory = inventory.filter(i =>
-    !q
-      ? false
-      : (i.name && i.name.toLowerCase().includes(q)) ||
-        (i.potency && i.potency.toLowerCase().includes(q)) ||
-        (i.dosageForm && i.dosageForm.toLowerCase().includes(q)) ||
-        (i.category && i.category.toLowerCase().includes(q))
-  ).slice(0, 5)
+  const search = useMemo(() => createPatientSearch(patients), [patients])
+  const matchedPatients = useMemo(() => open && q ? search(q, 6) : [], [open, q, search])
+  const matchedInventory = useMemo(() => {
+    if (!open || !q) return []
+    const results = []
+    for (const item of inventory) {
+      if ([item.name, item.potency, item.dosageForm, item.category].some(value => String(value ?? '').toLowerCase().includes(q))) {
+        results.push(item)
+        if (results.length === 5) break
+      }
+    }
+    return results
+  }, [open, inventory, q])
 
   // Flat list for keyboard nav
   const allResults = [
@@ -175,7 +174,7 @@ export function GlobalSearch() {
 
             {/* Results area */}
             <div className="max-h-[28rem] overflow-y-auto overscroll-contain">
-              {loading && (
+              {loading && !allResults.length && (
                 <div className="flex items-center justify-center gap-2 py-10 text-sm text-gray-400 dark:text-gray-500">
                   <svg className="animate-spin w-4 h-4" fill="none" viewBox="0 0 24 24">
                     <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"/>
