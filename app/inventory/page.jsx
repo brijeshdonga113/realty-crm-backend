@@ -517,7 +517,7 @@ export default function InventoryPage() {
             </div>
             <h3 className="font-semibold text-gray-700 dark:text-gray-300 mb-2">No Inventory Yet</h3>
             <p className="text-sm text-gray-500 dark:text-gray-400 mb-6">Add items manually or import from a CSV file.</p>
-            <div className="flex items-center gap-3 justify-center">
+            <div className="flex flex-wrap items-center gap-3 justify-center">
               <button
                 onClick={() => doctor?.viewOnly ? alert('Adding inventory is restricted on your current plan. Contact your administrator to upgrade.') : setAddOpen(true)}
                 className={`inline-flex items-center gap-2 px-5 py-2.5 text-sm font-medium rounded-lg transition-colors ${doctor?.viewOnly ? 'bg-gray-200 dark:bg-gray-700 text-gray-400 dark:text-gray-500 cursor-not-allowed' : 'bg-primary-500 hover:bg-primary-600 text-white'}`}>

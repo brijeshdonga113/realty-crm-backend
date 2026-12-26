@@ -9,6 +9,14 @@ import { localDateStr } from '@/lib/preferences'
 import AutoTextarea from '@/components/ui/AutoTextarea'
 import { useToast } from '@/components/ui/Toast'
 
+const COMPLAINT_FIELDS = [
+  ['complaint', 'Complaint (C/O)'],
+  ['location', 'Location (LO)'],
+  ['sensation', 'Sensation (S)'],
+  ['modality', 'Modality (M)'],
+  ['concomitant', 'Concomitant (C)'],
+]
+
 const GENERALS_CONFIG = [
   { key: 'appetite',     label: 'Appetite'     },
   { key: 'taste',        label: 'Taste'        },
@@ -34,11 +42,11 @@ const ACCENT = {
 function SectionCard({ icon, title, accentColor = 'teal', children }) {
   return (
     <div className="bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700 shadow-sm overflow-hidden">
-      <div className={`flex items-center gap-3 px-6 py-4 border-l-4 ${ACCENT[accentColor]} border-b border-gray-100 dark:border-gray-700 bg-gray-50/60 dark:bg-gray-700/30`}>
+      <div className={`flex items-center gap-3 px-4 sm:px-6 py-4 border-l-4 ${ACCENT[accentColor]} border-b border-gray-100 dark:border-gray-700 bg-gray-50/60 dark:bg-gray-700/30`}>
         <span className="text-gray-500 dark:text-gray-400 flex-shrink-0">{icon}</span>
         <h3 className="font-semibold text-gray-900 dark:text-white">{title}</h3>
       </div>
-      <div className="p-6 space-y-4">
+      <div className="p-4 sm:p-6 space-y-4">
         {children}
       </div>
     </div>
@@ -66,7 +74,7 @@ function TagInput({ label, items, onChange, input, setInput, suggestions = [] })
         {items.map(item => (
           <span key={item} className="inline-flex items-center gap-1 px-2.5 py-1 bg-primary-100 dark:bg-primary-900/30 text-primary-700 dark:text-primary-300 text-xs rounded-full font-medium">
             {item}
-            <button type="button" onClick={() => onChange(items.filter(i => i !== item))} className="hover:text-primary-900">×</button>
+            <button type="button" onClick={() => onChange(items.filter(i => i !== item))} aria-label={`Remove ${item}`} className="shrink-0 max-sm:w-8 max-sm:h-8 hover:text-primary-900">×</button>
           </span>
         ))}
       </div>
@@ -175,7 +183,7 @@ export function PatientForm({ patient, initial, numberPreview, patients, checkin
   }
 
   const buttons = (
-    <div className="flex items-center gap-2 flex-wrap">
+    <div className="flex items-center gap-2 flex-wrap max-sm:w-full max-sm:[&>button]:flex-auto max-sm:[&>button]:px-2 max-sm:[&>button]:min-h-10">
       <button type="button" disabled={saving} onClick={back}
         className="px-3 py-2 border border-gray-200 dark:border-gray-600 text-sm font-medium text-gray-600 dark:text-gray-400 rounded-lg">
         {patient ? '← Back' : 'Cancel'}
@@ -196,7 +204,7 @@ export function PatientForm({ patient, initial, numberPreview, patients, checkin
   return (
     <AppLayout title={patient ? 'Edit Patient' : 'New Case'} action={buttons}>
       <form ref={formRef} noValidate onSubmit={e => e.preventDefault()}
-        className="max-w-5xl mx-auto pb-12" style={{ overflowAnchor: 'none' }}>
+        className="max-w-5xl mx-auto pb-12 [overflow-wrap:anywhere]" style={{ overflowAnchor: 'none' }}>
         <div ref={feedbackRef} aria-live="polite">
           {(saveError || checkError) && (
             <div role="alert" className="mb-4 p-3 rounded-xl text-sm bg-red-50 text-red-700 dark:bg-red-900/20 dark:text-red-300">
@@ -207,7 +215,7 @@ export function PatientForm({ patient, initial, numberPreview, patients, checkin
             <div className="mb-4 bg-amber-50 dark:bg-amber-900/20 text-amber-800 dark:text-amber-300 rounded-xl p-4 space-y-2 text-sm">
               <p className="font-semibold">Possible duplicate found</p>
               {duplicates.map(p => (
-                <div key={p.id} className="flex justify-between">
+                <div key={p.id} className="flex flex-wrap justify-between gap-2">
                   <span>{p.firstName} {p.lastName} · {p.phone}</span>
                   <button type="button" onClick={() => router.push(`/patients/${p.id}`)} className="underline">Open →</button>
                 </div>
@@ -229,7 +237,7 @@ export function PatientForm({ patient, initial, numberPreview, patients, checkin
             <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
               <div className="md:col-span-2">
                 <label className="form-label">Name <span className="text-red-500">*</span></label>
-                <div className="grid grid-cols-2 gap-2">
+                <div className="grid min-[380px]:grid-cols-2 gap-2">
                   <div>
                     <input required name="firstName" value={form.firstName} onChange={e => set('firstName', e.target.value)} placeholder="First name"
                       className="input-field"/>
@@ -251,12 +259,12 @@ export function PatientForm({ patient, initial, numberPreview, patients, checkin
             </div>
 
             {/* DOB / Age / Sex / Blood / Status */}
-            <div className={`grid grid-cols-2 ${patient ? 'md:grid-cols-5' : 'md:grid-cols-4'} gap-4`}>
-              <div>
+            <div className={`grid grid-cols-2 md:grid-cols-4 ${patient ? 'xl:grid-cols-5' : ''} gap-4`}>
+              <div className="col-span-2 sm:col-span-1">
                 <label className="form-label">Date of Birth</label>
                 <input type="date" aria-label="Date of Birth" max={localDateStr()} value={form.dateOfBirth} onChange={e => set('dateOfBirth', e.target.value)} className="input-field"/>
               </div>
-              <div>
+              <div className="col-span-2 sm:col-span-1">
                 <label className="form-label">Age <span className="text-xs text-gray-400">(if no DOB)</span></label>
                 <input type="number" aria-label="Age" min="0" max="150" step="1"
                   value={form.dateOfBirth ? getPatientAge(form) ?? '' : form.ageManual}
@@ -290,7 +298,7 @@ export function PatientForm({ patient, initial, numberPreview, patients, checkin
             </div>
 
             {/* Education + Occupation */}
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid sm:grid-cols-2 gap-4">
               <div>
                 <label className="form-label">Education</label>
                 <input value={form.education} onChange={e => set('education', e.target.value)} placeholder="e.g. Graduate, Post-graduate" className="input-field"/>
@@ -342,7 +350,7 @@ export function PatientForm({ patient, initial, numberPreview, patients, checkin
             </div>
 
             {/* National ID + Patient ID */}
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid sm:grid-cols-2 gap-4">
               <div>
                 <label className="form-label">National ID</label>
                 <input value={form.nationalId} onChange={e => set('nationalId', e.target.value)} className="input-field"/>
@@ -357,7 +365,7 @@ export function PatientForm({ patient, initial, numberPreview, patients, checkin
             </div>
 
             {/* Reference */}
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid sm:grid-cols-2 gap-4">
               <div>
                 <label className="form-label">Reference</label>
                 <select value={form.referralSource} onChange={e => set('referralSource', e.target.value)} className="input-field">
@@ -411,41 +419,30 @@ export function PatientForm({ patient, initial, numberPreview, patients, checkin
           {/* ── Chief Complaints ─────────────────────────────────────────── */}
           <SectionCard accentColor="blue" title="Chief Complaints (C/o)"
             icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z"/></svg>}>
-            <div className="overflow-x-auto -mx-2 px-2">
-              <table className="w-full min-w-[680px] table-fixed">
-                <thead>
-                  <tr className="border-b-2 border-gray-100 dark:border-gray-700">
-                    {['Complaint (C/O)','Location (LO)','Sensation (S)','Modality (M)','Concomitant (C)'].map(h => (
-                      <th key={h} className="px-2 pb-3 text-xs font-semibold text-gray-500 dark:text-gray-400 text-left uppercase tracking-wide">{h}</th>
-                    ))}
-                    <th className="w-8"/>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-gray-50 dark:divide-gray-700/50">
-                  {form.chiefComplaints.map((row, i) => (
-                    <tr key={i}>
-                      {['complaint','location','sensation','modality','concomitant'].map(field => (
-                        <td key={field} className="px-1.5 py-2 align-top">
-                          {/* Multi-line: Enter adds a new line, text wraps into a paragraph */}
-                          <AutoTextarea
-                            aria-label={`${field} ${i + 1}`}
-                            value={row[field] ?? ''}
-                            onChange={e => setComplaint(i, field, e.target.value)}
-                            placeholder="—"
-                            className="input-field text-sm py-2 w-full resize-none leading-snug"
-                          />
-                        </td>
-                      ))}
-                      <td className="px-1.5 py-2 text-center align-top pt-3.5">
-                        {form.chiefComplaints.length > 1 && (
-                          <button type="button" onClick={() => removeComplaint(i)}
-                            className="text-gray-300 dark:text-gray-600 hover:text-red-500 dark:hover:text-red-400 text-xl leading-none transition-colors">×</button>
-                        )}
-                      </td>
-                    </tr>
+            <div className="divide-y divide-gray-100 dark:divide-gray-700">
+              {form.chiefComplaints.map((row, i) => (
+                <div key={i} className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-[repeat(5,minmax(0,1fr))_2rem] gap-3 py-3 first:pt-0 items-start">
+                  {COMPLAINT_FIELDS.map(([field, label]) => (
+                    <label key={field} className="min-w-0">
+                      <span className={`form-label text-xs ${i > 0 ? 'md:sr-only' : ''}`}>{label}</span>
+                      <AutoTextarea
+                        aria-label={`${field} ${i + 1}`}
+                        value={row[field] ?? ''}
+                        onChange={e => setComplaint(i, field, e.target.value)}
+                        placeholder="—"
+                        className="input-field text-sm py-2 resize-none leading-snug"
+                      />
+                    </label>
                   ))}
-                </tbody>
-              </table>
+                  {form.chiefComplaints.length > 1 && (
+                    <button type="button" onClick={() => removeComplaint(i)} aria-label={`Remove complaint ${i + 1}`}
+                      className={`justify-self-end sm:self-end px-2 py-2 text-sm text-red-500 md:self-start md:text-xl md:leading-none ${i === 0 ? 'md:mt-6' : ''}`}>
+                      <span className="md:hidden">Remove complaint {i + 1}</span>
+                      <span className="hidden md:inline">×</span>
+                    </button>
+                  )}
+                </div>
+              ))}
             </div>
             <button type="button" onClick={addComplaint}
               className="mt-1 flex items-center gap-1.5 text-sm font-medium text-primary-600 dark:text-primary-400 hover:text-primary-700 dark:hover:text-primary-300 transition-colors">
@@ -459,21 +456,21 @@ export function PatientForm({ patient, initial, numberPreview, patients, checkin
             icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z"/></svg>}>
             <div className="divide-y divide-gray-50 dark:divide-gray-700/50 -mt-2">
               {GENERALS_CONFIG.map(({ key, label }) => (
-                <div key={key} className="flex items-start gap-4 py-3">
-                  <label className="w-28 text-sm font-medium text-gray-600 dark:text-gray-400 flex-shrink-0 pt-2.5">{label}</label>
+                <div key={key} className="grid sm:grid-cols-[7rem_minmax(0,1fr)] items-start gap-2 sm:gap-4 py-3">
+                  <label className="text-sm font-medium text-gray-600 dark:text-gray-400 sm:pt-2.5">{label}</label>
                   <AutoTextarea aria-label={label} value={form.generals[key]} onChange={e => setGeneral(key, e.target.value)}
-                    placeholder={`Enter ${label.toLowerCase()}…`} className="input-field flex-1 min-w-0 text-sm py-2 resize-y"/>
+                    placeholder={`Enter ${label.toLowerCase()}…`} className="input-field text-sm py-2 resize-y"/>
                 </div>
               ))}
               {form.customGenerals.map(g => (
-                <div key={g.id} className="flex items-start gap-3 py-3">
+                <div key={g.id} className="grid grid-cols-[minmax(0,1fr)_auto] sm:grid-cols-[7rem_minmax(0,1fr)_auto] items-start gap-2 sm:gap-3 py-3">
                   <input value={g.label} onChange={e => setCustomGeneral(g.id, 'label', e.target.value)}
                     onKeyDown={e => { if (e.key === 'Enter') e.preventDefault() }}
-                    placeholder="Parameter…" className="input-field w-28 shrink-0 text-sm py-2 font-medium"/>
+                    placeholder="Parameter…" className="input-field text-sm py-2 font-medium"/>
                   <AutoTextarea value={g.value} onChange={e => setCustomGeneral(g.id, 'value', e.target.value)}
-                    placeholder="Enter value…" className="input-field flex-1 min-w-0 text-sm py-2 resize-y"/>
+                    placeholder="Enter value…" className="input-field max-sm:order-last max-sm:col-span-2 text-sm py-2 resize-y"/>
                   <button type="button" onClick={() => removeCustomGeneral(g.id)}
-                    className="text-gray-300 dark:text-gray-600 hover:text-red-500 dark:hover:text-red-400 text-xl leading-none mt-2.5 flex-shrink-0 transition-colors">×</button>
+                    aria-label="Remove parameter" className="p-2 text-gray-500 dark:text-gray-400 hover:text-red-500 dark:hover:text-red-400 text-xl leading-none transition-colors">×</button>
                 </div>
               ))}
             </div>

@@ -137,17 +137,17 @@ export function GlobalSearch() {
 
       {/* ── Modal ──────────────────────────────────────────────────────────── */}
       {open && (
-        <div className="fixed inset-0 z-50 flex items-start justify-center pt-16 sm:pt-24 px-4"
+        <div className="fixed inset-0 z-50 flex items-start justify-center p-3 pt-[min(10vh,6rem)] sm:px-4"
           onMouseDown={closeSearch}>
           {/* Backdrop */}
           <div className="absolute inset-0 bg-black/40 backdrop-blur-sm pointer-events-none"/>
 
           {/* Panel */}
-          <div className="relative w-full max-w-xl bg-white dark:bg-gray-800 rounded-2xl shadow-2xl border border-gray-200 dark:border-gray-700 overflow-hidden"
+          <div className="relative flex flex-col max-h-full min-w-0 w-full max-w-xl bg-white dark:bg-gray-800 rounded-2xl shadow-2xl border border-gray-200 dark:border-gray-700 overflow-hidden"
             onMouseDown={e => e.stopPropagation()}>
 
             {/* Search input row */}
-            <div className="flex items-center gap-3 px-4 py-3.5 border-b border-gray-100 dark:border-gray-700">
+            <div className="flex shrink-0 items-center gap-3 px-4 py-3.5 border-b border-gray-100 dark:border-gray-700">
               <svg className="w-5 h-5 text-gray-400 dark:text-gray-500 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
               </svg>
@@ -157,7 +157,7 @@ export function GlobalSearch() {
                 onChange={e => setQuery(e.target.value)}
                 onKeyDown={handleKeyDown}
                 placeholder="Search by name, phone, email, medicine…"
-                className="flex-1 bg-transparent text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-gray-500 text-base outline-none"
+                className="flex-1 min-w-0 bg-transparent text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-gray-500 text-base outline-none"
               />
               {query && (
                 <button onClick={() => { setQuery(''); inputRef.current?.focus() }}
@@ -167,13 +167,16 @@ export function GlobalSearch() {
                   </svg>
                 </button>
               )}
+              <button type="button" onClick={closeSearch} className="sm:hidden py-1 text-sm font-medium text-primary-600 dark:text-primary-400">
+                Close
+              </button>
               <kbd className="hidden sm:inline-flex px-2 py-1 text-xs font-medium text-gray-400 dark:text-gray-500 border border-gray-200 dark:border-gray-600 rounded-md bg-gray-50 dark:bg-gray-700">
                 Esc
               </kbd>
             </div>
 
             {/* Results area */}
-            <div className="max-h-[28rem] overflow-y-auto overscroll-contain">
+            <div className="max-h-[28rem] [overflow-wrap:anywhere] overflow-y-auto overscroll-contain">
               {loading && !allResults.length && (
                 <div className="flex items-center justify-center gap-2 py-10 text-sm text-gray-400 dark:text-gray-500">
                   <svg className="animate-spin w-4 h-4" fill="none" viewBox="0 0 24 24">
@@ -305,7 +308,7 @@ export function GlobalSearch() {
             </div>
 
             {/* Footer hint */}
-            <div className="px-4 py-2.5 border-t border-gray-100 dark:border-gray-700 flex items-center gap-4 text-[11px] text-gray-400 dark:text-gray-500">
+            <div className="hidden sm:flex shrink-0 px-4 py-2.5 border-t border-gray-100 dark:border-gray-700 items-center gap-4 text-[11px] text-gray-400 dark:text-gray-500">
               <span className="flex items-center gap-1">
                 <kbd className="px-1.5 py-0.5 bg-gray-100 dark:bg-gray-700 rounded text-[10px] font-medium">↑↓</kbd> navigate
               </span>

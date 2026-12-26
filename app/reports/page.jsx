@@ -551,7 +551,7 @@ export default function ReportsPage() {
     <AppLayout title="Reports & Analytics">
 
       {/* ── Tab bar ──────────────────────────────────────────────────────────── */}
-      <div className="flex gap-1 border-b border-gray-200 dark:border-gray-700 mb-6">
+      <div className="flex flex-wrap gap-1 border-b border-gray-200 dark:border-gray-700 mb-6">
         {TABS.map(t => (
           <button key={t.key} onClick={() => { setActiveTab(t.key); setSearch('') }}
             className={`px-5 py-3 text-sm font-medium border-b-2 -mb-px transition-colors

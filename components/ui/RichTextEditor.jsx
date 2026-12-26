@@ -30,7 +30,7 @@ function ToolBtn({ onClick, active, title, children }) {
       type="button"
       onMouseDown={e => { e.preventDefault(); onClick() }}
       title={title}
-      className={`w-7 h-7 flex items-center justify-center rounded transition-colors select-none ${
+      className={`w-9 h-9 sm:w-7 sm:h-7 flex items-center justify-center rounded transition-colors select-none ${
         active
           ? 'bg-primary-100 dark:bg-primary-900/40 text-primary-700 dark:text-primary-300'
           : 'text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700 hover:text-gray-900 dark:hover:text-gray-100'
@@ -54,16 +54,16 @@ function Dropdown({ label, children, btnClass = '' }) {
     return () => document.removeEventListener('mousedown', h)
   }, [])
   return (
-    <div className="relative" ref={ref}>
-      <button type="button" onMouseDown={e => { e.preventDefault(); setOpen(v => !v) }}
-        className={`h-7 flex items-center gap-1 px-2 rounded text-xs font-medium text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors select-none ${btnClass}`}>
+    <div className="md:relative" ref={ref}>
+      <button type="button" aria-expanded={open} onMouseDown={e => { e.preventDefault(); setOpen(v => !v) }}
+        className={`h-9 sm:h-7 flex items-center gap-1 px-2 rounded text-xs font-medium text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors select-none ${btnClass}`}>
         {label}
         <svg className="w-2.5 h-2.5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7"/>
         </svg>
       </button>
       {open && (
-        <div className="absolute top-full left-0 mt-1 z-30 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-600 rounded-lg shadow-xl py-1 min-w-[140px]"
+        <div className="absolute top-full left-0 mt-1 z-30 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-600 rounded-lg shadow-xl py-1 min-w-[140px] max-md:max-w-full max-md:max-h-[40vh] max-md:overflow-y-auto"
           onMouseDown={e => e.stopPropagation()}>
           {children({ close: () => setOpen(false) })}
         </div>
@@ -126,7 +126,7 @@ export default function RichTextEditor({ value, onChange, placeholder, className
     <div className={`border border-gray-300 dark:border-gray-600 rounded-lg overflow-visible bg-white dark:bg-gray-700 focus-within:border-primary-500 focus-within:ring-2 focus-within:ring-primary-500/10 transition-all ${className ?? ''}`}>
 
       {/* ── Toolbar ── */}
-      <div className="flex items-center flex-wrap gap-0.5 px-2 py-1.5 border-b border-gray-200 dark:border-gray-600 bg-gray-50 dark:bg-gray-800 rounded-t-lg">
+      <div className="relative flex items-center flex-wrap gap-0.5 px-2 py-1.5 border-b border-gray-200 dark:border-gray-600 bg-gray-50 dark:bg-gray-800 rounded-t-lg">
 
         {/* Bold */}
         <ToolBtn onClick={() => editor.chain().focus().toggleBold().run()} active={editor.isActive('bold')} title="Bold (Ctrl+B)">

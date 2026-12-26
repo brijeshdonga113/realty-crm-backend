@@ -228,13 +228,13 @@ function BillingPageInner() {
       </div>
 
       {/* Stats — hidden for receptionists */}
-      {!isReceptionist && <div className="grid grid-cols-3 gap-4 mb-6">
+      {!isReceptionist && <div className="grid sm:grid-cols-3 gap-3 sm:gap-4 mb-6 [overflow-wrap:anywhere]">
         {[
           { label: 'Total Revenue', value: formatCurrency(stats.revenue), color: 'green', sub: pageTab === 'bundles' ? 'from bundle payments' : 'from paid invoices' },
           { label: 'Pending',       value: formatCurrency(stats.pending), color: 'teal',  sub: 'awaiting payment' },
           { label: 'Overdue',       value: formatCurrency(stats.overdue), color: 'red',   sub: 'past due date' },
         ].map(s => (
-          <div key={s.label} className="bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700 shadow-sm p-5">
+          <div key={s.label} className="bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700 shadow-sm p-3 sm:p-5">
             <p className="text-sm font-medium text-gray-500 dark:text-gray-400 mb-1">{s.label}</p>
             <p className={`text-2xl font-bold ${s.color === 'green' ? 'text-green-600 dark:text-green-400' : s.color === 'red' ? 'text-red-600 dark:text-red-400' : 'text-primary-600 dark:text-primary-400'}`}>
               {s.value}

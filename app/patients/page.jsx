@@ -2,6 +2,7 @@
 import { useMemo, useState, useRef, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import { localDateStr } from '@/lib/preferences'
+import styles from './PatientTables.module.css'
 import { AppLayout } from '@/components/layout/AppLayout'
 import { Badge } from '@/components/ui/Badge'
 import { EmptyState } from '@/components/ui/EmptyState'
@@ -284,7 +285,7 @@ Now here is the patient data to convert:
     <AppLayout
       title="Patients"
       action={
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 max-sm:w-full max-sm:[&>button]:flex-auto max-sm:[&>button]:justify-center max-sm:[&>button]:px-2 max-sm:[&>button]:text-xs max-sm:[&>button]:min-h-10 max-sm:[&>button>svg]:hidden">
           {/* Hidden file input — triggered by label to avoid programmatic .click() which Chrome intercepts */}
           <input id="patient-csv-import" ref={importRef} type="file" accept=".csv" className="hidden" onChange={handleImportFile}/>
 
@@ -332,15 +333,15 @@ Now here is the patient data to convert:
     >
       {/* Search + filter bar */}
       <div className="flex flex-col gap-3 mb-6">
-        <div className="flex flex-col sm:flex-row gap-3">
-          <div className="relative flex-1">
+        <div className="grid grid-cols-2 sm:flex gap-3">
+          <div className="relative col-span-2 flex-1 min-w-0">
             <svg className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0"/>
             </svg>
             <input value={query} onChange={e => setQuery(e.target.value)}
-              placeholder="Search by name, phone, email or patient number…" className="input-field pl-9"/>
+              aria-label="Search patients" placeholder="Name, phone, email or UHID" className="input-field pl-9"/>
           </div>
-          <select value={filterStatus} onChange={e => setFilterStatus(e.target.value)} className="input-field w-40">
+          <select value={filterStatus} onChange={e => setFilterStatus(e.target.value)} aria-label="Patient status" className="input-field sm:w-40">
             <option value="all">All Patients</option>
             <option value="active">Active</option>
             <option value="draft">Draft</option>
@@ -349,7 +350,7 @@ Now here is the patient data to convert:
           </select>
           {/* Filter toggle button */}
           <button onClick={() => setFilterOpen(o => !o)}
-            className={`relative inline-flex items-center gap-2 px-4 py-2 rounded-lg border text-sm font-medium transition-colors
+            className={`relative inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg border text-sm font-medium transition-colors
               ${filterOpen || activeFilterCount > 0
                 ? 'bg-primary-50 dark:bg-primary-900/30 border-primary-300 dark:border-primary-700 text-primary-700 dark:text-primary-300'
                 : 'bg-white dark:bg-gray-800 border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700'}`}>
@@ -491,11 +492,30 @@ Now here is the patient data to convert:
         />
       ) : (
         <>
-          <p className="text-sm text-gray-500 dark:text-gray-400 mb-4">
-            {filtered.length} patient{filtered.length !== 1 ? 's' : ''}
-          </p>
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+            <p className="text-sm text-gray-500 dark:text-gray-400">
+              {filtered.length} patient{filtered.length !== 1 ? 's' : ''}
+            </p>
+            <select aria-label="Sort patients" className="lg:hidden input-field w-auto py-2 text-sm"
+              value={sortKey ? `${sortKey}-${sortDir}` : ''}
+              onChange={e => {
+                const [key, dir] = e.target.value.split('-')
+                setSortKey(key || null)
+                setSortDir(dir || 'asc')
+              }}>
+              <option value="">Sort by</option>
+              <option value="name-asc">Name A–Z</option>
+              <option value="name-desc">Name Z–A</option>
+              <option value="uhid-asc">UHID ↑</option>
+              <option value="uhid-desc">UHID ↓</option>
+              <option value="age-asc">Age ↑</option>
+              <option value="age-desc">Age ↓</option>
+              <option value="visits-asc">Visits ↑</option>
+              <option value="visits-desc">Visits ↓</option>
+            </select>
+          </div>
           <div className="bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700 shadow-sm overflow-hidden overflow-x-auto">
-            <table className="w-full min-w-[700px]">
+            <table className={`${styles.cards} w-full lg:min-w-[700px]`}>
               <thead>
                 <tr className="border-b border-gray-100 dark:border-gray-700 bg-gray-50/50 dark:bg-gray-700/30">
                   {[
@@ -538,40 +558,40 @@ Now here is the patient data to convert:
                       onClick={() => router.push(`/patients/${patient.id}`)}
                     >
                       {visibleCols.uhid && (
-                        <td className="px-4 py-3.5 pl-6">
+                        <td data-label="UHID" className="lg:whitespace-nowrap px-4 py-3.5 pl-6">
                           {patient.patientNumber
                             ? <span className="text-xs font-bold text-primary-700 dark:text-primary-300 bg-primary-50 dark:bg-primary-900/30 px-2 py-1 rounded font-mono">#{patient.patientNumber}</span>
                             : <span className="text-gray-400 text-xs">—</span>}
                         </td>
                       )}
-                      <td className="px-4 py-3.5">
+                      <td className={`${styles.identity} px-4 py-3.5`}>
                         <div className="flex items-center gap-3">
                           <div className="w-9 h-9 bg-primary-100 dark:bg-primary-900/40 rounded-full flex items-center justify-center flex-shrink-0">
                             <span className="text-primary-700 dark:text-primary-300 font-semibold text-sm">{getPatientInitials(patient)}</span>
                           </div>
-                          <div>
-                            <p className="text-sm font-semibold text-gray-900 dark:text-white">{patient.firstName} {patient.lastName} {patient.status === 'draft' && <Badge label="Draft" color="yellow"/>}</p>
+                          <div className="min-w-0 lg:min-w-[9rem] lg:max-w-[16rem]">
+                            <button type="button" className="text-left text-sm font-semibold text-gray-900 dark:text-white">{patient.firstName} {patient.lastName} {patient.status === 'draft' && <Badge label="Draft" color="yellow"/>}</button>
                             <p className="text-xs text-gray-400 dark:text-gray-500">{patient.email || patient.nationalId || '—'}</p>
                           </div>
                         </div>
                       </td>
                       {visibleCols.ageGender && (
-                        <td className="px-4 py-3.5 text-sm text-gray-600 dark:text-gray-300">
+                        <td data-label="Age / Gender" className="px-4 py-3.5 text-sm text-gray-600 dark:text-gray-300">
                           {age != null ? `${age} yrs` : '—'} / {patient.gender}
                         </td>
                       )}
                       {visibleCols.source && (
-                        <td className="px-4 py-3.5">
+                        <td data-label="Source" className="px-4 py-3.5">
                           {patient.referralSource
                             ? <Badge label={sourceLabelMap[patient.referralSource] ?? patient.referralSource} color="blue" />
                             : <span className="text-gray-400 text-xs">—</span>}
                         </td>
                       )}
                       {visibleCols.phone && (
-                        <td className="px-4 py-3.5 text-sm text-gray-600 dark:text-gray-300">{patient.phone || '—'}</td>
+                        <td data-label="Phone" className="lg:whitespace-nowrap px-4 py-3.5 text-sm text-gray-600 dark:text-gray-300">{patient.phone || '—'}</td>
                       )}
                       {visibleCols.invoice && (
-                        <td className="px-2 py-3.5" onClick={e => e.stopPropagation()}>
+                        <td className={`${styles.action} px-2 py-3.5 max-lg:empty:hidden`} onClick={e => e.stopPropagation()}>
                           {!doctor?.viewOnly && (
                             <button
                               onClick={e => { e.stopPropagation(); router.push(`/billing/new?patientId=${patient.id}`) }}
@@ -586,7 +606,7 @@ Now here is the patient data to convert:
                         </td>
                       )}
                       {visibleCols.visits && (
-                        <td className="px-4 py-3.5 text-center">
+                        <td data-label="Visits" className="px-4 py-3.5 text-center">
                           {visitCount > 0 ? (
                             <span className="inline-flex items-center gap-1.5 bg-primary-50 dark:bg-primary-900/30 text-primary-700 dark:text-primary-300 text-xs font-bold px-2.5 py-1 rounded-full">
                               <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -602,7 +622,7 @@ Now here is the patient data to convert:
                       {visibleCols.duebills && (() => {
                         const due = dueBillsByPatient[patient.id] ?? 0
                         return (
-                          <td className="px-4 py-3.5 text-center">
+                          <td data-label="Due Bills" className="lg:whitespace-nowrap px-4 py-3.5 text-center">
                             {due > 0 ? (
                               <span className="inline-flex items-center gap-1.5 bg-red-50 dark:bg-red-900/20 text-red-600 dark:text-red-400 text-xs font-bold px-2.5 py-1 rounded-full">
                                 <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -617,7 +637,7 @@ Now here is the patient data to convert:
                         )
                       })()}
                       {visibleCols.whatsapp && (
-                        <td className="px-2 py-3.5" onClick={e => e.stopPropagation()}>
+                        <td className={`${styles.action} px-2 py-3.5 ${waPhone ? '' : 'max-lg:hidden'}`} onClick={e => e.stopPropagation()}>
                           {waPhone ? (
                             <a href={buildWAUrl(waPhone)} target="_blank" rel="noopener noreferrer"
                               title="Open WhatsApp chat"
@@ -631,7 +651,7 @@ Now here is the patient data to convert:
                         </td>
                       )}
                       {visibleCols.followup && (
-                        <td className="px-2 py-3.5" onClick={e => e.stopPropagation()}>
+                        <td className={`${styles.action} px-2 py-3.5`} onClick={e => e.stopPropagation()}>
                           <button onClick={e => openFollowUp(e, patient)} title="Set follow-up reminder"
                             className="flex items-center gap-1.5 text-xs font-medium text-orange-600 dark:text-orange-400 bg-orange-50 dark:bg-orange-900/20 hover:bg-orange-100 dark:hover:bg-orange-900/40 px-2.5 py-1.5 rounded-lg transition-colors whitespace-nowrap">
                             <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -642,11 +662,11 @@ Now here is the patient data to convert:
                         </td>
                       )}
                       {/* Delete */}
-                      <td className="px-2 py-3.5 pr-4" onClick={e => e.stopPropagation()}>
+                      <td className={`${styles.remove} px-2 py-3.5 pr-4`} onClick={e => e.stopPropagation()}>
                         {!doctor?.viewOnly && <button
                           onClick={e => { e.stopPropagation(); setDeleteId(patient.id) }}
                           title="Delete patient"
-                          className="p-1.5 text-gray-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-lg transition-colors"
+                          className="p-2.5 lg:p-1.5 text-gray-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-lg transition-colors"
                         >
                           <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
@@ -687,7 +707,7 @@ Now here is the patient data to convert:
             </div>
             <div>
               <label className="form-label">Follow-up Due Date</label>
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid sm:grid-cols-2 gap-2">
                 <input
                   type="date"
                   value={followUpForm.dueDate}
@@ -726,7 +746,7 @@ Now here is the patient data to convert:
             </p>
           </div>
         )}
-        <div className="flex gap-3 justify-end">
+        <div className="flex flex-wrap gap-3 justify-end">
           <button onClick={() => setFollowUpPatient(null)}
             className="px-4 py-2 rounded-lg border border-gray-200 text-sm font-medium text-gray-700 dark:text-gray-300 dark:border-gray-600 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors">
             Cancel
@@ -797,7 +817,7 @@ Now here is the patient data to convert:
 
           {/* ChatGPT prompt */}
           <div className="bg-gray-50 dark:bg-gray-700/50 border border-gray-200 dark:border-gray-600 rounded-xl p-4 space-y-3">
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap gap-2 items-center justify-between">
               <div>
                 <p className="text-sm font-semibold text-gray-800 dark:text-gray-200">Convert your data with ChatGPT</p>
                 <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
@@ -832,7 +852,7 @@ Now here is the patient data to convert:
             </pre>
           </div>
 
-          <div className="flex items-center justify-between pt-1 border-t border-gray-100 dark:border-gray-700">
+          <div className="flex flex-wrap items-center justify-between gap-3 pt-1 border-t border-gray-100 dark:border-gray-700">
             <button onClick={handleDownloadTemplate}
               className="inline-flex items-center gap-1.5 text-sm text-primary-600 dark:text-primary-400 hover:underline font-medium">
               <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -840,7 +860,7 @@ Now here is the patient data to convert:
               </svg>
               Download blank template
             </button>
-            <div className="flex gap-3">
+            <div className="flex flex-wrap gap-3">
               <button onClick={() => setShowImportGuide(false)}
                 className="px-4 py-2 border border-gray-200 dark:border-gray-600 text-sm font-medium text-gray-700 dark:text-gray-300 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors">
                 Cancel
@@ -861,7 +881,7 @@ Now here is the patient data to convert:
       <Modal open={!!importResult} onClose={() => setImportResult(null)} title="Import Complete" size="sm">
         {importResult && (
           <div className="space-y-4">
-            <div className="flex gap-3">
+            <div className="flex flex-wrap gap-3">
               <div className="flex-1 bg-green-50 dark:bg-green-900/20 rounded-xl p-4 text-center">
                 <p className="text-2xl font-bold text-green-700 dark:text-green-400">{importResult.imported}</p>
                 <p className="text-xs text-green-600 dark:text-green-500 font-medium mt-0.5">Imported</p>
@@ -902,7 +922,7 @@ Now here is the patient data to convert:
         <p className="text-gray-600 dark:text-gray-400 text-sm mb-6">
           Are you sure you want to remove this patient? All their records, appointments, and invoices will be deleted permanently.
         </p>
-        <div className="flex gap-3 justify-end">
+        <div className="flex flex-wrap gap-3 justify-end">
           <button onClick={() => setDeleteId(null)}
             className="px-4 py-2 rounded-lg border border-gray-200 dark:border-gray-600 text-sm font-medium text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors">
             Cancel

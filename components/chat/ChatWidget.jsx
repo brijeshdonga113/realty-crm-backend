@@ -66,8 +66,7 @@ export function ChatWidget() {
     <>
       {/* Chat panel */}
       {open && (
-        <div className="fixed bottom-20 right-4 lg:right-6 z-50 w-80 lg:w-96 flex flex-col bg-white dark:bg-gray-800 rounded-2xl shadow-2xl border border-gray-200 dark:border-gray-700 overflow-hidden"
-          style={{ maxHeight: 'calc(100vh - 120px)' }}>
+        <div className="fixed top-16 right-3 lg:top-auto lg:bottom-20 lg:right-6 z-40 w-80 max-w-[calc(100%-1.5rem)] lg:w-96 max-h-[calc(100vh-6rem)] supports-[height:100dvh]:max-h-[calc(100dvh-6rem)] [overflow-wrap:anywhere] flex flex-col bg-white dark:bg-gray-800 rounded-2xl shadow-2xl border border-gray-200 dark:border-gray-700 overflow-hidden">
 
           {/* Header */}
           <div className="flex items-center gap-3 px-4 py-3 bg-primary-500 text-white flex-shrink-0">
@@ -82,7 +81,7 @@ export function ChatWidget() {
               </p>
               <p className="text-xs text-primary-200">Clinic chat</p>
             </div>
-            <button onClick={() => setOpen(false)}
+            <button aria-label="Close chat" onClick={() => setOpen(false)}
               className="p-1 hover:bg-white/20 rounded-lg transition-colors">
               <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12"/>
@@ -92,7 +91,7 @@ export function ChatWidget() {
 
           {/* Messages */}
           <div ref={listRef} className="flex-1 overflow-y-auto px-4 py-3 space-y-3 min-h-0"
-            style={{ minHeight: '200px', maxHeight: '420px' }}>
+            style={{ flexBasis: 'auto', maxHeight: '420px' }}>
             {messages.length === 0 ? (
               <div className="flex flex-col items-center justify-center h-full py-10 text-center">
                 <div className="w-12 h-12 bg-primary-50 dark:bg-primary-900/30 rounded-full flex items-center justify-center mb-3">
@@ -143,7 +142,7 @@ export function ChatWidget() {
               onKeyDown={handleKeyDown}
               placeholder="Type a message… (Enter to send)"
               rows={1}
-              className="flex-1 resize-none text-sm bg-gray-100 dark:bg-gray-700 text-gray-800 dark:text-gray-100 placeholder-gray-400 dark:placeholder-gray-500 rounded-xl px-3 py-2 outline-none focus:ring-2 focus:ring-primary-300 dark:focus:ring-primary-600 transition-all"
+              className="flex-1 min-w-0 resize-none text-base sm:text-sm bg-gray-100 dark:bg-gray-700 text-gray-800 dark:text-gray-100 placeholder-gray-400 dark:placeholder-gray-500 rounded-xl px-3 py-2 outline-none focus:ring-2 focus:ring-primary-300 dark:focus:ring-primary-600 transition-all"
               style={{ minHeight: '36px', maxHeight: '90px', overflowY: 'auto' }}
               onInput={e => { e.target.style.height = 'auto'; e.target.style.height = Math.min(e.target.scrollHeight, 90) + 'px' }}
             />
@@ -164,10 +163,11 @@ export function ChatWidget() {
         </div>
       )}
 
-      {/* Floating toggle button */}
+      {/* Keep the toggle clear of mobile form controls. */}
       <button
         onClick={() => setOpen(v => !v)}
-        className="fixed bottom-4 right-4 lg:right-6 z-50 w-13 h-13 w-[52px] h-[52px] bg-primary-500 hover:bg-primary-600 text-white rounded-full shadow-lg hover:shadow-xl transition-all flex items-center justify-center"
+        aria-label="Clinic chat" aria-expanded={open}
+        className="relative shrink-0 w-9 h-9 lg:fixed lg:bottom-4 lg:right-6 lg:w-[52px] lg:h-[52px] bg-primary-500 hover:bg-primary-600 text-white rounded-full lg:shadow-lg hover:shadow-xl transition-all flex items-center justify-center"
       >
         {open ? (
           <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">

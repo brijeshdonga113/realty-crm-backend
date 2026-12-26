@@ -232,7 +232,7 @@ function NewInvoiceForm() {
           )}
 
           {/* ── Invoice Details ── */}
-          <div className="bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700 shadow-sm p-6 space-y-5">
+          <div className="bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700 shadow-sm p-4 sm:p-6 space-y-5">
             <h3 className="font-semibold text-gray-900 dark:text-white">Invoice Details</h3>
 
             <div>
@@ -247,7 +247,7 @@ function NewInvoiceForm() {
               {errors.patientId && <p className="error-text">{errors.patientId}</p>}
             </div>
 
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid sm:grid-cols-2 gap-4">
               <div>
                 <label className="form-label">Issue Date <span className="text-red-500">*</span></label>
                 <input type="date" value={form.issueDate} onChange={e => set('issueDate', e.target.value)} className="input-field"/>
@@ -261,12 +261,12 @@ function NewInvoiceForm() {
           </div>
 
           {/* ── Line Items ── */}
-          <div className="bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700 shadow-sm p-6">
+          <div className="bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700 shadow-sm p-4 sm:p-6">
 
             {/* Header + Add buttons */}
             <div className="flex items-center justify-between mb-4 flex-wrap gap-3">
               <h3 className="font-semibold text-gray-900 dark:text-white">Line Items</h3>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <button type="button" onClick={addMedicine}
                   className="flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 bg-teal-50 dark:bg-teal-900/20 text-teal-700 dark:text-teal-300 border border-teal-200 dark:border-teal-700 rounded-lg hover:bg-teal-100 dark:hover:bg-teal-900/40 transition-colors">
                   <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -313,14 +313,14 @@ function NewInvoiceForm() {
             {/* Items */}
             <div className="space-y-3">
               {/* Column headers */}
-              <div className="grid grid-cols-12 gap-2 text-xs font-semibold text-gray-400 dark:text-gray-500 uppercase tracking-wide px-3">
-                <span className="col-span-4">Description / Medicine</span>
-                <span className="col-span-1 text-center">Tax</span>
-                <span className="col-span-1 text-center">Disc</span>
-                <span className="col-span-2 text-center">Qty</span>
-                <span className="col-span-2">Unit Price</span>
-                <span className="col-span-1 text-right">Total</span>
-                <span className="col-span-1"/>
+              <div className="invoice-line-grid hidden md:grid text-xs font-semibold text-gray-400 dark:text-gray-500 uppercase tracking-wide px-3">
+                <span>Description / Medicine</span>
+                <span className="text-center">Tax</span>
+                <span className="text-center">Disc</span>
+                <span className="text-center">Qty</span>
+                <span>Unit Price</span>
+                <span className="text-right">Total</span>
+                <span/>
               </div>
 
               {lineItems.map(item => {
@@ -331,15 +331,15 @@ function NewInvoiceForm() {
 
                 return (
                   <div key={item.id}
-                    className={`grid grid-cols-12 gap-2 items-start p-3 rounded-xl border transition-colors ${
+                    className={`invoice-line-grid grid max-md:grid-cols-2 items-start p-3 rounded-xl border transition-colors ${
                       isMedicine
                         ? 'bg-teal-50/40 dark:bg-teal-900/10 border-teal-100 dark:border-teal-800'
                         : 'bg-blue-50/30 dark:bg-blue-900/5 border-blue-100 dark:border-blue-900/40'
                     }`}>
 
                     {/* Description / Medicine select */}
-                    <div className="col-span-4">
-                      <div className="flex items-center gap-1.5 mb-1.5">
+                    <div className="col-span-2 min-w-0 md:col-span-1">
+                      <div className="flex flex-wrap items-center gap-1.5 mb-1.5">
                         <span className={`text-xs font-semibold px-2 py-0.5 rounded-full ${
                           isMedicine
                             ? 'bg-teal-100 dark:bg-teal-900/40 text-teal-700 dark:text-teal-300'
@@ -398,11 +398,12 @@ function NewInvoiceForm() {
                     </div>
 
                     {/* Tax toggle */}
-                    <div className="col-span-1 pt-7 flex justify-center">
+                    <div className="md:pt-7 flex flex-col items-center gap-1">
+                      <span className="form-label text-xs md:hidden">Tax</span>
                       <button type="button"
                         title={item.taxable !== false ? 'Click to exempt from tax' : 'Click to apply tax'}
                         onClick={() => updateItem(item.id, 'taxable', item.taxable !== false ? false : true)}
-                        className={`w-8 h-8 rounded-lg border flex items-center justify-center transition-colors ${
+                        className={`w-10 h-10 md:w-8 md:h-8 rounded-lg border flex items-center justify-center transition-colors ${
                           item.taxable !== false
                             ? 'bg-green-50 dark:bg-green-900/20 border-green-300 dark:border-green-600 text-green-600 dark:text-green-400 hover:bg-green-100 dark:hover:bg-green-900/40'
                             : 'bg-gray-50 dark:bg-gray-700 border-gray-200 dark:border-gray-600 text-gray-300 dark:text-gray-600 hover:bg-gray-100 dark:hover:bg-gray-600'
@@ -415,11 +416,12 @@ function NewInvoiceForm() {
                     </div>
 
                     {/* Discount toggle */}
-                    <div className="col-span-1 pt-7 flex flex-col items-center gap-1">
+                    <div className="md:pt-7 flex flex-col items-center gap-1">
+                      <span className="form-label text-xs md:hidden">Discount</span>
                       <button type="button"
                         title={item.discountPct > 0 ? 'Remove item discount' : 'Add item discount (%)'}
                         onClick={() => updateItem(item.id, 'discountPct', item.discountPct > 0 ? 0 : 10)}
-                        className={`w-8 h-8 rounded-lg border flex items-center justify-center transition-colors text-xs font-bold ${
+                        className={`w-10 h-10 md:w-8 md:h-8 rounded-lg border flex items-center justify-center transition-colors text-xs font-bold ${
                           item.discountPct > 0
                             ? 'bg-purple-50 dark:bg-purple-900/20 border-purple-300 dark:border-purple-600 text-purple-600 dark:text-purple-400 hover:bg-purple-100 dark:hover:bg-purple-900/40'
                             : 'bg-gray-50 dark:bg-gray-700 border-gray-200 dark:border-gray-600 text-gray-300 dark:text-gray-600 hover:bg-gray-100 dark:hover:bg-gray-600'
@@ -437,28 +439,31 @@ function NewInvoiceForm() {
                     </div>
 
                     {/* Qty */}
-                    <div className="col-span-2 pt-7">
+                    <div className="md:pt-7">
+                      <span className="form-label text-xs md:hidden">Quantity</span>
                       <input
                         type="number" min="1"
                         value={item.quantity}
                         onChange={e => updateItem(item.id, 'quantity', e.target.value)}
-                        className={`input-field text-sm py-2 text-center w-full ${stockWarnings[item.id] !== undefined ? 'border-amber-400' : ''}`}
+                        className={`input-field text-sm py-2 px-1 text-center w-full ${stockWarnings[item.id] !== undefined ? 'border-amber-400' : ''}`}
                       />
                     </div>
 
                     {/* Unit Price — negative allowed for refund/return lines */}
-                    <div className="col-span-2 pt-7">
+                    <div className="md:pt-7">
+                      <span className="form-label text-xs md:hidden">Unit price</span>
                       <input
                         type="number" step="0.01"
                         value={item.unitPrice}
                         onChange={e => updateItem(item.id, 'unitPrice', e.target.value)}
                         placeholder="0"
-                        className="input-field text-sm py-2 w-full"
+                        className="input-field text-sm py-2 px-2 w-full"
                       />
                     </div>
 
                     {/* Total */}
-                    <div className="col-span-1 pt-8 text-right">
+                    <div className="md:pt-8 md:text-right">
+                      <span className="form-label text-xs md:hidden">Total</span>
                       <span className="text-sm font-semibold text-gray-700 dark:text-gray-300">
                         {formatCurrency(item.total)}
                       </span>
@@ -470,9 +475,9 @@ function NewInvoiceForm() {
                     </div>
 
                     {/* Delete */}
-                    <div className="col-span-1 pt-8 flex justify-center">
+                    <div className="md:pt-8 flex justify-end md:justify-center">
                       <button type="button" onClick={() => removeItem(item.id)}
-                        className="text-gray-300 dark:text-gray-600 hover:text-red-500 dark:hover:text-red-400 transition-colors">
+                        aria-label="Remove line item" className="max-md:p-3 text-gray-500 dark:text-gray-400 hover:text-red-500 dark:hover:text-red-400 transition-colors">
                         <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12"/>
                         </svg>
@@ -499,12 +504,12 @@ function NewInvoiceForm() {
               </div>
 
               <div className="flex flex-col items-end gap-1.5 mt-4 text-sm">
-                <div className="flex gap-8 text-gray-600 dark:text-gray-300">
+                <div className="flex gap-3 sm:gap-8 text-gray-600 dark:text-gray-300">
                   <span>Subtotal</span>
                   <span className="font-medium w-28 text-right">{formatCurrency(subtotal)}</span>
                 </div>
                 {taxAmount > 0 && (
-                  <div className="flex gap-8 text-gray-600 dark:text-gray-300">
+                  <div className="flex gap-3 sm:gap-8 text-gray-600 dark:text-gray-300">
                     <span>
                       Tax ({form.taxRate}%)
                       {taxableSubtotal < subtotal && (
@@ -515,17 +520,17 @@ function NewInvoiceForm() {
                   </div>
                 )}
                 {Number(form.discount) > 0 && (
-                  <div className="flex gap-8 text-green-600 dark:text-green-400">
+                  <div className="flex gap-3 sm:gap-8 text-green-600 dark:text-green-400">
                     <span>Discount</span>
                     <span className="font-medium w-28 text-right">-{formatCurrency(Number(form.discount))}</span>
                   </div>
                 )}
-                <div className="flex gap-8 font-bold text-base border-t dark:border-gray-700 pt-2 text-gray-900 dark:text-white">
+                <div className="flex gap-3 sm:gap-8 font-bold text-base border-t dark:border-gray-700 pt-2 text-gray-900 dark:text-white">
                   <span>Total</span>
                   <span className="w-28 text-right text-primary-600 dark:text-primary-400">{formatCurrency(total)}</span>
                 </div>
                 {!isReceptionist && totalPurchaseCost > 0 && (
-                  <div className="flex gap-8 text-gray-400 dark:text-gray-500">
+                  <div className="flex gap-3 sm:gap-8 text-gray-400 dark:text-gray-500">
                     <span>Purchase Cost</span>
                     <span className="font-medium w-28 text-right">{formatCurrency(totalPurchaseCost)}</span>
                   </div>
@@ -535,7 +540,7 @@ function NewInvoiceForm() {
           </div>
 
           {/* ── Payment ── */}
-          <div className="bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700 shadow-sm p-6 space-y-4">
+          <div className="bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700 shadow-sm p-4 sm:p-6 space-y-4">
             <h3 className="font-semibold text-gray-900 dark:text-white">Payment</h3>
 
             <div>
@@ -554,7 +559,7 @@ function NewInvoiceForm() {
             </div>
 
             {form.paymentMethod && (
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid sm:grid-cols-2 gap-4">
                 <div>
                   <label className="form-label">Payment Status</label>
                   <div className="flex rounded-lg border border-gray-200 dark:border-gray-600 overflow-hidden text-sm font-medium">
@@ -589,7 +594,7 @@ function NewInvoiceForm() {
           </div>
 
           {/* ── Notes ── */}
-          <div className="bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700 shadow-sm p-6">
+          <div className="bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700 shadow-sm p-4 sm:p-6">
             <label className="form-label">Notes</label>
             <AutoTextarea value={form.notes} onChange={e => set('notes', e.target.value)}
               placeholder="Payment instructions, terms, etc." className="input-field resize"/>
@@ -601,7 +606,7 @@ function NewInvoiceForm() {
             </div>
           )}
 
-          <div className="flex justify-end gap-3">
+          <div className="flex flex-wrap justify-end gap-3">
             <button type="button" onClick={() => router.back()}
               className="px-4 py-2 border border-gray-200 dark:border-gray-600 text-sm font-medium text-gray-700 dark:text-gray-300 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors">
               Cancel

@@ -245,10 +245,10 @@ export default function CalendarPage() {
       title="Calendar"
       action={
         <div className="flex items-center gap-2">
-          <div className="flex bg-gray-100 dark:bg-gray-700 p-1 rounded-lg">
+          <div className="flex flex-wrap max-w-full bg-gray-100 dark:bg-gray-700 p-1 rounded-lg">
             {[['all','All'],['appointments','Appointments'],['follow_ups','Follow-ups'],['new_cases','New Cases'],['events','Events'],['birthdays','Birthdays']].map(([v,l]) => (
               <button key={v} onClick={() => setFilter(v)}
-                className={`px-3 py-1 rounded text-xs font-medium transition-colors
+                className={`max-sm:flex-auto px-2 sm:px-3 py-2 sm:py-1 rounded text-xs font-medium transition-colors
                   ${filter === v ? 'bg-white dark:bg-gray-600 shadow-sm text-gray-900 dark:text-white' : 'text-gray-500 dark:text-gray-400 hover:text-gray-700'}`}>
                 {l}
               </button>

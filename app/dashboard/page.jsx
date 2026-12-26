@@ -44,19 +44,19 @@ const ROW_AVATAR = {
 
 function ScheduleRow({ color = 'teal', name, sub, time, onNameClick, children }) {
   return (
-    <div className="px-6 py-4 flex items-center gap-4">
+    <div className="px-4 sm:px-6 py-4 flex flex-wrap items-center gap-3 sm:gap-4">
       <div className={`w-9 h-9 rounded-full flex items-center justify-center flex-shrink-0 ${ROW_AVATAR[color] || ROW_AVATAR.teal}`}>
         <span className="font-semibold text-xs">{initials(name)}</span>
       </div>
       <div className="flex-1 min-w-0">
         <button
           onClick={onNameClick}
-          className="text-sm font-semibold text-gray-900 dark:text-white truncate hover:text-primary-600 dark:hover:text-primary-400 text-left">
+          className="max-w-full text-sm font-semibold text-gray-900 dark:text-white sm:truncate hover:text-primary-600 dark:hover:text-primary-400 text-left">
           {name}
         </button>
         {sub && <p className="text-xs text-gray-400 dark:text-gray-500 truncate">{sub}</p>}
       </div>
-      <div className="flex items-center gap-2 flex-shrink-0">
+      <div className="flex flex-wrap items-center gap-2 max-sm:basis-full sm:shrink-0">
         {time ? <p className="text-sm font-medium text-gray-700 dark:text-gray-300">{time}</p> : null}
         {children}
       </div>
@@ -94,24 +94,24 @@ function StatCard({ label, value, sub, color, icon, href }) {
   const c = colors[color] ?? colors.teal
   const inner = (
     <>
-      <div className="flex items-center justify-between mb-3">
+      <div className="flex flex-wrap items-center justify-between gap-1 mb-3">
         <span className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wide">{label}</span>
         <div className={`w-9 h-9 ${c.bg} ring-1 ${c.ring} rounded-lg flex items-center justify-center`}>
           <span className={c.text}>{icon}</span>
         </div>
       </div>
-      <p className={`text-2xl font-bold ${c.text}`}>{value}</p>
+      <p className={`text-xl sm:text-2xl font-bold ${c.text}`}>{value}</p>
       {sub && <p className="text-xs text-gray-400 dark:text-gray-500 mt-1">{sub}</p>}
       {href && <p className={`text-xs font-medium mt-2 ${c.text} opacity-70`}>View →</p>}
     </>
   )
   if (href) return (
-    <Link href={href} className="block bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700 shadow-sm p-5 hover:shadow-md hover:border-gray-200 dark:hover:border-gray-600 transition-all">
+    <Link href={href} className="block bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700 shadow-sm p-3 sm:p-5 hover:shadow-md hover:border-gray-200 dark:hover:border-gray-600 transition-all">
       {inner}
     </Link>
   )
   return (
-    <div className="bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700 shadow-sm p-5 hover:shadow-md transition-shadow">
+    <div className="bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700 shadow-sm p-3 sm:p-5 hover:shadow-md transition-shadow">
       {inner}
     </div>
   )
@@ -286,7 +286,7 @@ export default function DashboardPage() {
   function renderStats() {
     const followupsReady = !tasks.loading && !tasks.error
     return (
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4">
         <StatCard label="Total Patients" color="teal" href="/patients" value={tasks.patientsLoading ? '…' : tasks.patientsError ? '—' : patients.length} sub="Registered"
           icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/></svg>}
         />
@@ -312,14 +312,14 @@ export default function DashboardPage() {
     return (
       <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
         <div className="xl:col-span-2 bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700 shadow-sm">
-          <div className="px-6 py-4 border-b border-gray-100 dark:border-gray-700 flex items-center justify-between">
-            <div className="flex items-center gap-1 min-w-0 bg-gray-100 dark:bg-gray-700/60 rounded-lg p-0.5">
+          <div className="px-3 sm:px-6 py-4 border-b border-gray-100 dark:border-gray-700 flex flex-wrap gap-3 items-center justify-between">
+            <div className="flex flex-wrap items-center gap-1 min-w-0 bg-gray-100 dark:bg-gray-700/60 rounded-lg p-0.5">
               {[
                 { id: 'patients', label: "Today's Patients", count: todaySchedule.length, badge: 'bg-gray-200 dark:bg-gray-600 text-gray-700 dark:text-gray-200' },
                 { id: 'tasks',    label: 'Tasks',            count: taskCount,            badge: 'bg-orange-500 text-white' },
               ].map(t => (
                 <button key={t.id} onClick={() => setScheduleTab(t.id)}
-                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm font-semibold transition-colors whitespace-nowrap ${
+                  className={`flex items-center gap-1.5 px-2 sm:px-3 py-2 sm:py-1.5 rounded-md text-sm font-semibold transition-colors whitespace-nowrap ${
                     scheduleTab === t.id
                       ? 'bg-white dark:bg-gray-800 text-gray-900 dark:text-white shadow-sm'
                       : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200'
@@ -329,7 +329,7 @@ export default function DashboardPage() {
                 </button>
               ))}
             </div>
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-3 max-sm:basis-full max-sm:justify-between">
               <button onClick={openReminder} className="text-sm text-orange-600 dark:text-orange-400 hover:underline font-medium">Add reminder</button>
               <button onClick={() => router.push(scheduleTab === 'tasks' ? '/tasks' : '/appointments')} className="text-sm text-primary-600 dark:text-primary-400 hover:underline font-medium">View all</button>
             </div>
@@ -375,7 +375,7 @@ export default function DashboardPage() {
                     onNameClick={() => appt.patientId && router.push(`/patients/${appt.patientId}`)}>
                     <Badge label={appt.status} color={APPT_STATUS_COLOR[appt.status] ?? 'gray'}/>
                     {['scheduled','confirmed'].includes(appt.status) && (
-                      <div className="flex items-center gap-1">
+                      <div className="flex items-center gap-2 max-sm:[&>button]:py-2">
                         {appt.patientId && (
                           <button
                             onClick={() => router.push(`/visits/new?patientId=${appt.patientId}&appointmentId=${appt.id}&reason=${encodeURIComponent(appt.reason||'')}`)}
@@ -422,7 +422,7 @@ export default function DashboardPage() {
     return (
       <div className="grid grid-cols-1 gap-6">
         <div className="bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700 shadow-sm">
-          <div className="px-6 py-4 border-b border-yellow-100 dark:border-yellow-900/30 flex items-center justify-between bg-yellow-50/40 dark:bg-yellow-900/10 rounded-t-xl">
+          <div className="px-4 sm:px-6 py-4 border-b border-yellow-100 dark:border-yellow-900/30 flex flex-wrap gap-2 items-center justify-between bg-yellow-50/40 dark:bg-yellow-900/10 rounded-t-xl">
             <div className="flex items-center gap-2">
               <h3 className="font-semibold text-gray-900 dark:text-white">Follow-ups Tomorrow</h3>
               <span className="text-xs font-bold px-2 py-0.5 bg-yellow-100 dark:bg-yellow-900/40 text-yellow-700 dark:text-yellow-300 rounded-full">
@@ -433,7 +433,7 @@ export default function DashboardPage() {
           </div>
           <div className="divide-y divide-gray-50 dark:divide-gray-700">
             {tomorrowFollowups.map(f => (
-              <div key={f.id} className="px-6 py-3.5 flex items-center gap-3 cursor-pointer hover:bg-gray-50/60 dark:hover:bg-gray-700/50 transition-colors"
+              <div key={f.id} className="px-4 sm:px-6 py-3.5 flex flex-wrap items-center gap-3 cursor-pointer hover:bg-gray-50/60 dark:hover:bg-gray-700/50 transition-colors"
                 onClick={() => f.patientId && router.push(`/patients/${f.patientId}`)}>
                 <div className="w-8 h-8 bg-yellow-100 dark:bg-yellow-900/30 rounded-full flex items-center justify-center flex-shrink-0">
                   <span className="text-yellow-700 dark:text-yellow-300 font-semibold text-xs">
@@ -444,7 +444,7 @@ export default function DashboardPage() {
                   <p className="text-sm font-semibold text-gray-900 dark:text-white truncate">{f.patientName}</p>
                   <p className="text-xs text-gray-400 dark:text-gray-500 truncate">{f.note || 'Follow-up visit'}</p>
                 </div>
-                <div className="flex items-center gap-2 flex-shrink-0">
+                <div className="flex flex-wrap items-center gap-2 max-sm:basis-full sm:shrink-0">
                   {f.dueTime && <span className="text-xs font-medium text-gray-600 dark:text-gray-300">{formatTime(f.dueTime)}</span>}
                   <span className="text-xs font-semibold px-2 py-0.5 bg-yellow-100 dark:bg-yellow-900/30 text-yellow-700 dark:text-yellow-300 rounded-full">Tomorrow</span>
                 </div>
@@ -460,7 +460,7 @@ export default function DashboardPage() {
     if (!twoDayFollowups.length) return null
     return (
       <div className="bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700 shadow-sm">
-        <div className="px-6 py-4 border-b border-gray-100 dark:border-gray-700 flex items-center justify-between">
+        <div className="px-3 sm:px-6 py-4 border-b border-gray-100 dark:border-gray-700 flex flex-wrap gap-3 items-center justify-between">
           <div className="flex items-center gap-2">
             <h3 className="font-semibold text-gray-900 dark:text-white">Follow-ups in 2 Days</h3>
             <span className="text-xs font-semibold px-2 py-0.5 bg-purple-100 dark:bg-purple-900/30 text-purple-700 dark:text-purple-300 rounded-full">
@@ -471,7 +471,7 @@ export default function DashboardPage() {
         </div>
         <div className="divide-y divide-gray-50 dark:divide-gray-700">
           {twoDayFollowups.map(f => (
-            <div key={f.id} className="px-6 py-4 flex items-center gap-4">
+            <div key={f.id} className="px-4 sm:px-6 py-4 flex flex-wrap items-center gap-3 sm:gap-4">
               <div className="w-9 h-9 bg-purple-100 dark:bg-purple-900/30 rounded-full flex items-center justify-center flex-shrink-0">
                 <svg className="w-4 h-4 text-purple-600 dark:text-purple-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/>
@@ -494,7 +494,7 @@ export default function DashboardPage() {
   function renderRecentVisits() {
     return (
       <div className="bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700 shadow-sm">
-        <div className="px-6 py-4 border-b border-gray-100 dark:border-gray-700 flex items-center justify-between">
+        <div className="px-3 sm:px-6 py-4 border-b border-gray-100 dark:border-gray-700 flex flex-wrap gap-3 items-center justify-between">
           <h3 className="font-semibold text-gray-900 dark:text-white">Recent Visits</h3>
           <button onClick={() => router.push('/patients')} className="text-sm text-primary-600 dark:text-primary-400 hover:underline font-medium">View patients</button>
         </div>
@@ -509,7 +509,7 @@ export default function DashboardPage() {
           <div className="divide-y divide-gray-50 dark:divide-gray-700">
             {recent.map(v => (
               <div key={v.id} onClick={() => router.push(`/patients/${v.patientId}`)}
-                className="px-6 py-4 flex items-center gap-4 cursor-pointer hover:bg-gray-50/60 dark:hover:bg-gray-700/50 transition-colors">
+                className="px-4 sm:px-6 py-4 flex flex-wrap items-center gap-3 sm:gap-4 cursor-pointer hover:bg-gray-50/60 dark:hover:bg-gray-700/50 transition-colors">
                 <div className="w-9 h-9 bg-primary-100 dark:bg-primary-900/40 rounded-full flex items-center justify-center flex-shrink-0">
                   <span className="text-primary-700 dark:text-primary-300 font-semibold text-xs">
                     {v.patientName?.split(' ').map(n => n[0]).join('').slice(0,2).toUpperCase() || '?'}
@@ -519,7 +519,7 @@ export default function DashboardPage() {
                   <p className="text-sm font-semibold text-gray-900 dark:text-white truncate">{v.patientName}</p>
                   <p className="text-xs text-gray-400 dark:text-gray-500 truncate">{v.chiefComplaint || 'Visit recorded'}</p>
                 </div>
-                <div className="text-right flex-shrink-0">
+                <div className="max-sm:basis-full sm:text-right flex-shrink-0">
                   <p className="text-xs text-gray-500 dark:text-gray-400">{formatDate(v.visitDate)}</p>
                   {v.followUpDate && (
                     <p className="text-xs text-orange-500 font-medium mt-0.5">Follow-up {formatDate(v.followUpDate)}</p>
@@ -665,7 +665,7 @@ export default function DashboardPage() {
     <AppLayout
       title={doctor?.clinicName || 'Dashboard'}
       action={
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 max-sm:w-full max-sm:[&>button]:flex-auto max-sm:[&>button]:justify-center max-sm:[&>button]:px-2 max-sm:[&>button]:text-xs max-sm:[&>button]:min-h-10">
           {doctor?.bookingSlug && (
             <button
               onClick={() => {
@@ -718,7 +718,7 @@ export default function DashboardPage() {
         </div>
       }
     >
-      <div className="space-y-7">
+      <div className="space-y-5 sm:space-y-7 [overflow-wrap:anywhere]">
 
         {/* Welcome banner — always shown */}
         <div className="bg-gradient-to-r from-primary-500 to-primary-700 rounded-2xl p-6 text-white flex items-center justify-between gap-4 relative overflow-hidden">

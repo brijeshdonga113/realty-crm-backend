@@ -75,7 +75,7 @@ export function AppLayout({ children, title, action }) {
   }
 
   return (
-    <div className="flex h-screen bg-gray-50 dark:bg-gray-900 overflow-hidden">
+    <div className="flex h-screen supports-[height:100dvh]:h-[100dvh] bg-gray-50 dark:bg-gray-900 overflow-hidden">
       <Sidebar
         unreadCount={unreadCount}
         appointmentUnreadCount={appointmentUnreadCount}
@@ -85,49 +85,40 @@ export function AppLayout({ children, title, action }) {
 
       <main className="flex-1 overflow-y-auto flex flex-col min-w-0">
         {/* Page header */}
-        <header className="bg-white dark:bg-gray-800 border-b border-gray-100 dark:border-gray-700 px-4 lg:px-8 py-3 lg:py-4 sticky top-0 z-10 flex-shrink-0">
-          {/* Row 1: hamburger + title + theme toggle (always visible) */}
-          <div className="flex items-center justify-between gap-3">
-            <div className="flex items-center gap-3 min-w-0">
-              {/* Hamburger — mobile only */}
-              <button
-                onClick={() => setSidebarOpen(true)}
-                className="lg:hidden relative w-9 h-9 rounded-lg flex items-center justify-center text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors flex-shrink-0"
-                aria-label="Open menu"
-              >
-                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16"/>
-                </svg>
-                {unreadCount > 0 && (
-                  <span className="absolute top-0.5 right-0.5 bg-red-500 text-white text-[9px] font-bold min-w-[16px] h-4 px-1 rounded-full flex items-center justify-center">
-                    {unreadCount > 99 ? '99+' : unreadCount}
-                  </span>
-                )}
-              </button>
-              <h1 className="text-lg lg:text-xl font-bold text-gray-900 dark:text-white truncate">{title}</h1>
-            </div>
-            <div className="flex items-center gap-2 flex-shrink-0">
-              <GlobalSearch />
-              <div className="hidden lg:flex items-center gap-2">
-                {action}
-              </div>
-              <ThemeToggle />
-            </div>
+        <header className="relative [@media(min-height:600px)]:sticky top-0 z-[35] flex-shrink-0 flex flex-wrap items-center gap-2 bg-white dark:bg-gray-800 border-b border-gray-100 dark:border-gray-700 px-3 sm:px-4 lg:px-8 py-3 lg:py-4">
+          <div className="flex flex-1 items-center gap-1 sm:gap-3 min-w-0">
+            {/* Hamburger — mobile only */}
+            <button
+              onClick={() => setSidebarOpen(true)}
+              className="lg:hidden relative w-9 h-9 rounded-lg flex items-center justify-center text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors flex-shrink-0"
+              aria-label="Open menu"
+            >
+              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16"/>
+              </svg>
+              {unreadCount > 0 && (
+                <span className="absolute top-0.5 right-0.5 bg-red-500 text-white text-[9px] font-bold min-w-[16px] h-4 px-1 rounded-full flex items-center justify-center">
+                  {unreadCount > 99 ? '99+' : unreadCount}
+                </span>
+              )}
+            </button>
+            <h1 className="text-lg lg:text-xl font-bold text-gray-900 dark:text-white truncate">{title}</h1>
           </div>
-          {/* Row 2: action buttons — mobile only */}
+          <GlobalSearch />
           {action && (
-            <div className="lg:hidden flex items-center gap-2 flex-wrap mt-2 pt-2 border-t border-gray-100 dark:border-gray-700">
+            <div className="order-last basis-full min-w-0 flex flex-wrap items-center gap-2 pt-2 border-t border-gray-100 dark:border-gray-700 xl:order-none xl:basis-auto xl:max-w-[68%] xl:pt-0 xl:border-0 [&>div]:max-w-full [&>div]:flex-wrap">
               {action}
             </div>
           )}
+          <ChatWidget />
+          <ThemeToggle />
         </header>
 
         {/* Page content */}
-        <div className="flex-1 p-4 lg:p-8">
+        <div className="flex-1 min-w-0 p-3 sm:p-4 lg:p-8">
           {children}
         </div>
       </main>
-      <ChatWidget />
       <ReminderAlerts />
     </div>
   )

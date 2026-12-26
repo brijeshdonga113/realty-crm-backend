@@ -604,7 +604,7 @@ function VisitEntryForm() {
     <AppLayout
       title={patient ? `${editVisitId ? 'Edit' : 'Visit'} — ${patient.firstName} ${patient.lastName}` : (editVisitId ? 'Edit Visit' : 'Record Visit')}
       action={
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 max-sm:[&>button]:px-2 max-sm:[&>button]:min-h-10">
           <button onClick={goBack}
             className="text-sm font-medium text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white px-3 py-1.5">
             ← Back
@@ -634,8 +634,8 @@ function VisitEntryForm() {
         </div>
       }
     >
-      <div className="max-w-6xl mx-auto pb-10">
-      <div className="grid grid-cols-1 xl:grid-cols-[1fr_340px] gap-6 items-start">
+      <div className="max-w-6xl mx-auto pb-10 [overflow-wrap:anywhere]">
+      <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_340px] gap-6 items-start">
       <div className="space-y-5">
 
         {/* Draft banner */}
@@ -657,7 +657,7 @@ function VisitEntryForm() {
 
         {/* Patient banner */}
         {patient && (
-          <div className="bg-primary-50 dark:bg-primary-900/20 border border-primary-100 dark:border-primary-800 rounded-xl p-4 flex items-center gap-4">
+          <div className="bg-primary-50 dark:bg-primary-900/20 border border-primary-100 dark:border-primary-800 rounded-xl p-4 flex flex-wrap items-center gap-4">
             <div className="w-11 h-11 bg-primary-100 dark:bg-primary-900/40 rounded-full flex items-center justify-center flex-shrink-0">
               <span className="text-primary-700 dark:text-primary-300 font-bold text-sm">
                 {patient.firstName?.[0]}{patient.lastName?.[0]}
@@ -672,7 +672,7 @@ function VisitEntryForm() {
               </p>
             </div>
             <button onClick={() => requestLeave(() => router.push(`/patients/${patientId}`))}
-              className="text-xs text-primary-600 dark:text-primary-400 hover:underline font-medium flex-shrink-0">
+              className="text-xs text-primary-600 dark:text-primary-400 hover:underline font-medium flex-shrink-0 max-sm:basis-full max-sm:text-right">
               View Profile →
             </button>
           </div>
@@ -689,8 +689,8 @@ function VisitEntryForm() {
           </div>
         )}
         {/* Clinical info */}
-        <div className="bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700 shadow-sm p-6 space-y-5">
-          <div className="flex items-center justify-between">
+        <div className="bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700 shadow-sm p-4 sm:p-6 space-y-5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 className="font-semibold text-gray-900 dark:text-white">Clinical Information</h3>
             <div className="flex items-center gap-2">
               <label className="text-xs font-medium text-gray-500 dark:text-gray-400">Visit Date</label>
@@ -718,7 +718,7 @@ function VisitEntryForm() {
           {/* Vitals */}
           <div>
             <p className="form-label">Vital Signs</p>
-            <div className="grid grid-cols-3 gap-3">
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
               {[
                 ['bloodPressure', 'Blood Pressure', 'e.g. 120/80'],
                 ['heartRate',     'Heart Rate (bpm)', 'e.g. 72'],
@@ -750,7 +750,7 @@ function VisitEntryForm() {
                 <span key={d} className="inline-flex items-center gap-1 px-2.5 py-1 bg-teal-100 dark:bg-teal-900/40 text-teal-700 dark:text-teal-300 text-xs rounded-full font-medium">
                   {d}
                   <button type="button" onClick={() => set('diagnosis', form.diagnosis.filter(x => x !== d))}
-                    className="hover:text-red-500 ml-0.5">×</button>
+                    aria-label={`Remove ${d}`} className="shrink-0 max-sm:w-8 max-sm:h-8 hover:text-red-500 ml-0.5">×</button>
                 </span>
               ))}
             </div>
@@ -793,10 +793,10 @@ function VisitEntryForm() {
                   const pres = form.prescriptions[i]
                   set('prescriptions', form.prescriptions.filter((_, j) => j !== i))
                   if (useInvoice && pres?.id) removeRxFromInvoice(pres.id)
-                }} className="text-gray-400 hover:text-red-500 text-lg leading-none">×</button>
+                }} aria-label="Remove prescription" className="shrink-0 max-sm:w-8 max-sm:h-8 text-gray-400 hover:text-red-500 text-lg leading-none">×</button>
               </div>
             ))}
-            <div className="grid grid-cols-2 gap-2 mb-2">
+            <div className="grid sm:grid-cols-2 gap-2 mb-2">
               <div className="relative">
                 <input value={rx.medication}
                   onChange={e => { setRx(p => ({...p, medication: e.target.value})); setRxSugOpen(true) }}
@@ -857,7 +857,7 @@ function VisitEntryForm() {
                 <span key={l} className="inline-flex items-center gap-1 px-2.5 py-1 bg-purple-100 dark:bg-purple-900/30 text-purple-700 dark:text-purple-300 text-xs rounded-full font-medium">
                   {l}
                   <button type="button" onClick={() => set('labOrders', form.labOrders.filter(x => x !== l))}
-                    className="hover:text-red-500 ml-0.5">×</button>
+                    aria-label={`Remove ${l}`} className="shrink-0 max-sm:w-8 max-sm:h-8 hover:text-red-500 ml-0.5">×</button>
                 </span>
               ))}
             </div>
@@ -878,7 +878,7 @@ function VisitEntryForm() {
         </div>
 
         {/* Follow-up date */}
-        <div className="bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700 shadow-sm p-6">
+        <div className="bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700 shadow-sm p-4 sm:p-6">
           <h3 className="font-semibold text-gray-900 dark:text-white mb-1">Follow-up Date <span className="text-red-500">*</span></h3>
           <p className="text-xs text-gray-400 dark:text-gray-500 mb-3">Required — select a quick interval or pick a custom date</p>
           <div className="flex flex-wrap gap-2 mb-3">
@@ -960,7 +960,7 @@ function VisitEntryForm() {
         {/* Payment / Invoice — pricing was already set when the visit was first recorded;
             editing an existing visit only touches clinical details, not billing. */}
         {!editVisitId && (
-        <div className="bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700 shadow-sm p-6">
+        <div className="bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700 shadow-sm p-4 sm:p-6">
           {/* Header */}
           <div className="mb-4">
             <h3 className="font-semibold text-gray-900 dark:text-white">Payment Collection <span className="text-red-500">*</span></h3>
@@ -973,7 +973,7 @@ function VisitEntryForm() {
               {/* Header + Add buttons */}
               <div className="flex items-center justify-between flex-wrap gap-3">
                 <h4 className="font-medium text-gray-800 dark:text-gray-200 text-sm">Line Items</h4>
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <button type="button" onClick={addMedicineLine}
                     className="flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 bg-teal-50 dark:bg-teal-900/20 text-teal-700 dark:text-teal-300 border border-teal-200 dark:border-teal-700 rounded-lg hover:bg-teal-100 dark:hover:bg-teal-900/40 transition-colors">
                     <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -1007,14 +1007,14 @@ function VisitEntryForm() {
 
               {/* Column headers + rows */}
               <div className="space-y-3">
-                <div className="grid grid-cols-12 gap-2 text-xs font-semibold text-gray-400 dark:text-gray-500 uppercase tracking-wide px-3">
-                  <span className="col-span-4">Description / Medicine</span>
-                  <span className="col-span-1 text-center">Tax</span>
-                  <span className="col-span-1 text-center">Disc</span>
-                  <span className="col-span-2 text-center">Qty</span>
-                  <span className="col-span-2">Unit Price</span>
-                  <span className="col-span-1 text-right">Total</span>
-                  <span className="col-span-1"/>
+                <div className="invoice-line-grid hidden md:grid text-xs font-semibold text-gray-400 dark:text-gray-500 uppercase tracking-wide px-3">
+                  <span>Description / Medicine</span>
+                  <span className="text-center">Tax</span>
+                  <span className="text-center">Disc</span>
+                  <span className="text-center">Qty</span>
+                  <span>Unit Price</span>
+                  <span className="text-right">Total</span>
+                  <span/>
                 </div>
 
                 {invoiceLines.map(line => {
@@ -1025,15 +1025,15 @@ function VisitEntryForm() {
 
                   return (
                     <div key={line.id}
-                      className={`grid grid-cols-12 gap-2 items-start p-3 rounded-xl border transition-colors ${
+                      className={`invoice-line-grid grid max-md:grid-cols-2 items-start p-3 rounded-xl border transition-colors ${
                         isMedicine
                           ? 'bg-teal-50/40 dark:bg-teal-900/10 border-teal-100 dark:border-teal-800'
                           : 'bg-blue-50/30 dark:bg-blue-900/5 border-blue-100 dark:border-blue-900/40'
                       }`}>
 
                       {/* Description / Medicine select */}
-                      <div className="col-span-4">
-                        <div className="flex items-center gap-1.5 mb-1.5">
+                      <div className="col-span-2 min-w-0 md:col-span-1">
+                        <div className="flex flex-wrap items-center gap-1.5 mb-1.5">
                           <span className={`text-xs font-semibold px-2 py-0.5 rounded-full ${
                             isMedicine
                               ? 'bg-teal-100 dark:bg-teal-900/40 text-teal-700 dark:text-teal-300'
@@ -1088,11 +1088,12 @@ function VisitEntryForm() {
                       </div>
 
                       {/* Tax toggle */}
-                      <div className="col-span-1 pt-7 flex justify-center">
+                      <div className="md:pt-7 flex flex-col items-center gap-1">
+                        <span className="form-label text-xs md:hidden">Tax</span>
                         <button type="button"
                           title={line.taxable !== false ? 'Click to exempt from tax' : 'Click to apply tax'}
                           onClick={() => updateLine(line.id, 'taxable', line.taxable !== false ? false : true)}
-                          className={`w-8 h-8 rounded-lg border flex items-center justify-center transition-colors ${
+                          className={`w-10 h-10 md:w-8 md:h-8 rounded-lg border flex items-center justify-center transition-colors ${
                             line.taxable !== false
                               ? 'bg-green-50 dark:bg-green-900/20 border-green-300 dark:border-green-600 text-green-600 dark:text-green-400 hover:bg-green-100 dark:hover:bg-green-900/40'
                               : 'bg-gray-50 dark:bg-gray-700 border-gray-200 dark:border-gray-600 text-gray-300 dark:text-gray-600 hover:bg-gray-100 dark:hover:bg-gray-600'
@@ -1105,11 +1106,12 @@ function VisitEntryForm() {
                       </div>
 
                       {/* Discount toggle */}
-                      <div className="col-span-1 pt-7 flex flex-col items-center gap-1">
+                      <div className="md:pt-7 flex flex-col items-center gap-1">
+                        <span className="form-label text-xs md:hidden">Discount</span>
                         <button type="button"
                           title={line.discountPct > 0 ? 'Remove item discount' : 'Add item discount (%)'}
                           onClick={() => updateLine(line.id, 'discountPct', line.discountPct > 0 ? 0 : 10)}
-                          className={`w-8 h-8 rounded-lg border flex items-center justify-center transition-colors text-xs font-bold ${
+                          className={`w-10 h-10 md:w-8 md:h-8 rounded-lg border flex items-center justify-center transition-colors text-xs font-bold ${
                             line.discountPct > 0
                               ? 'bg-purple-50 dark:bg-purple-900/20 border-purple-300 dark:border-purple-600 text-purple-600 dark:text-purple-400 hover:bg-purple-100 dark:hover:bg-purple-900/40'
                               : 'bg-gray-50 dark:bg-gray-700 border-gray-200 dark:border-gray-600 text-gray-300 dark:text-gray-600 hover:bg-gray-100 dark:hover:bg-gray-600'
@@ -1127,26 +1129,29 @@ function VisitEntryForm() {
                       </div>
 
                       {/* Qty */}
-                      <div className="col-span-2 pt-7">
+                      <div className="md:pt-7">
+                        <span className="form-label text-xs md:hidden">Quantity</span>
                         <input type="number" min="1"
                           value={line.quantity}
                           onChange={e => updateLine(line.id, 'quantity', e.target.value)}
-                          className="input-field text-sm py-2 text-center w-full"
+                          className="input-field text-sm py-2 px-1 text-center w-full"
                         />
                       </div>
 
                       {/* Unit Price */}
-                      <div className="col-span-2 pt-7">
+                      <div className="md:pt-7">
+                        <span className="form-label text-xs md:hidden">Unit price</span>
                         <input type="number" min="0" step="0.01"
                           value={line.unitPrice}
                           onChange={e => updateLine(line.id, 'unitPrice', e.target.value)}
                           placeholder="0"
-                          className="input-field text-sm py-2 w-full"
+                          className="input-field text-sm py-2 px-2 w-full"
                         />
                       </div>
 
                       {/* Total */}
-                      <div className="col-span-1 pt-8 text-right">
+                      <div className="md:pt-8 md:text-right">
+                        <span className="form-label text-xs md:hidden">Total</span>
                         <span className="text-sm font-semibold text-gray-700 dark:text-gray-300">
                           {formatCurrency(line.total)}
                         </span>
@@ -1156,11 +1161,11 @@ function VisitEntryForm() {
                       </div>
 
                       {/* Delete */}
-                      <div className="col-span-1 pt-8 flex justify-center">
+                      <div className="md:pt-8 flex justify-end md:justify-center">
                         {invoiceLines.length > 1 && (
                           <button type="button"
                             onClick={() => setInvoiceLines(ls => ls.filter(l => l.id !== line.id))}
-                            className="text-gray-300 dark:text-gray-600 hover:text-red-500 dark:hover:text-red-400 transition-colors">
+                            aria-label="Remove line item" className="max-md:p-3 text-gray-500 dark:text-gray-400 hover:text-red-500 dark:hover:text-red-400 transition-colors">
                             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12"/>
                             </svg>
@@ -1190,12 +1195,12 @@ function VisitEntryForm() {
                 </div>
 
                 <div className="flex flex-col items-end gap-1.5 mt-4 text-sm">
-                  <div className="flex gap-8 text-gray-600 dark:text-gray-300">
+                  <div className="flex gap-3 sm:gap-8 text-gray-600 dark:text-gray-300">
                     <span>Subtotal</span>
                     <span className="font-medium w-28 text-right">{formatCurrency(invoiceSubtotal)}</span>
                   </div>
                   {invoiceTaxAmount > 0 && (
-                    <div className="flex gap-8 text-gray-600 dark:text-gray-300">
+                    <div className="flex gap-3 sm:gap-8 text-gray-600 dark:text-gray-300">
                       <span>
                         Tax ({payment.taxRate}%)
                         {taxableSubtotal < invoiceSubtotal && (
@@ -1206,12 +1211,12 @@ function VisitEntryForm() {
                     </div>
                   )}
                   {Number(payment.discount) > 0 && (
-                    <div className="flex gap-8 text-green-600 dark:text-green-400">
+                    <div className="flex gap-3 sm:gap-8 text-green-600 dark:text-green-400">
                       <span>Discount</span>
                       <span className="font-medium w-28 text-right">-{formatCurrency(Number(payment.discount))}</span>
                     </div>
                   )}
-                  <div className="flex gap-8 font-bold text-base border-t dark:border-gray-700 pt-2 text-gray-900 dark:text-white">
+                  <div className="flex gap-3 sm:gap-8 font-bold text-base border-t dark:border-gray-700 pt-2 text-gray-900 dark:text-white">
                     <span>Total</span>
                     <span className="w-28 text-right text-primary-600 dark:text-primary-400">{formatCurrency(invoiceTotal)}</span>
                   </div>
@@ -1221,7 +1226,7 @@ function VisitEntryForm() {
           ) : (
             /* ── Simple mode ── */
             <div className="space-y-4">
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid sm:grid-cols-2 gap-4">
                 <div>
                   <label className="form-label">Amount (₹) <span className="text-red-500">*</span></label>
                   <input type="number" min="0" value={payment.amount}
@@ -1291,8 +1296,8 @@ function VisitEntryForm() {
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-4">
-              <div>{/* spacer */}</div>
+            <div className="grid sm:grid-cols-2 gap-4">
+              <div className="hidden sm:block">{/* spacer */}</div>
               <div>
                 <label className="form-label">Collected By</label>
                 <div className="flex rounded-lg border border-gray-200 dark:border-gray-600 overflow-hidden text-sm font-medium">
@@ -1318,7 +1323,7 @@ function VisitEntryForm() {
             {saveError}
           </div>
         )}
-        <div className="flex justify-end gap-3">
+        <div className="flex flex-wrap justify-end gap-3">
           <button type="button" onClick={goBack}
             className="px-5 py-2.5 border border-gray-200 dark:border-gray-600 text-sm font-medium text-gray-700 dark:text-gray-300 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors">
             Cancel

@@ -1,0 +1,83 @@
+.cards .identity {
+  overflow-wrap: anywhere;
+}
+
+@media screen and (min-width: 1024px) {
+  .cards :is(th, td) {
+    padding-inline: 0.625rem;
+  }
+
+  .cards th {
+    white-space: nowrap;
+  }
+}
+
+/* Reflow the existing rows so column preferences and actions stay in sync. */
+@media screen and (max-width: 1023px) {
+  .cards, .cards tbody {
+    display: block;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .cards thead {
+    display: none;
+  }
+
+  .cards tr {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 0.75rem 0.5rem;
+    padding: 1rem;
+  }
+
+  .cards td {
+    grid-column: span 3;
+    min-width: 0;
+    padding: 0;
+    text-align: left;
+  }
+
+  .cards td[data-label]::before {
+    content: attr(data-label);
+    display: block;
+    font-size: 0.6875rem;
+    line-height: 1rem;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    opacity: 0.7;
+    margin-bottom: 0.125rem;
+  }
+
+  .cards td.identity {
+    order: -1;
+    grid-column: span 5;
+  }
+
+  .cards td.remove {
+    order: -1;
+    grid-column: span 1;
+    justify-self: end;
+  }
+
+  .cards td.action {
+    order: 1;
+    grid-column: span 2;
+  }
+
+  .cards td.action > :is(button, a) {
+    width: 100%;
+    min-height: 2.5rem;
+    justify-content: center;
+    height: 100%;
+    padding-inline: 0.25rem;
+    white-space: normal;
+  }
+
+  .cards td.full {
+    grid-column: 1 / -1;
+    max-width: none;
+    white-space: normal;
+  }
+}

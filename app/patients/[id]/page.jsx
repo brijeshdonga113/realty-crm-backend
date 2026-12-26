@@ -1,6 +1,7 @@
 'use client'
 import { useState, useEffect, useRef, useMemo, useCallback } from 'react'
 import { useParams, useRouter } from 'next/navigation'
+import styles from '../PatientTables.module.css'
 import { AppLayout } from '@/components/layout/AppLayout'
 import { Badge } from '@/components/ui/Badge'
 import { Modal } from '@/components/ui/Modal'
@@ -209,7 +210,7 @@ function VisitCard({ visit, onUpdate, onDelete, patientId, patientName, linkedIn
 
       {/* ── Clickable summary row ── */}
       <div
-        className="flex items-center gap-3 px-4 py-3.5 cursor-pointer select-none hover:bg-gray-50/80 dark:hover:bg-gray-700/30 transition-colors"
+        className="flex flex-wrap items-center gap-2 sm:gap-3 px-3 sm:px-4 py-3.5 cursor-pointer select-none hover:bg-gray-50/80 dark:hover:bg-gray-700/30 transition-colors"
         onClick={() => setExpanded(e => !e)}
       >
         {/* Date / Time */}
@@ -220,10 +221,10 @@ function VisitCard({ visit, onUpdate, onDelete, patientId, patientName, linkedIn
           </p>
         </div>
 
-        <div className="w-px h-9 bg-gray-100 dark:bg-gray-700 flex-shrink-0"/>
+        <div className="hidden md:block w-px h-9 bg-gray-100 dark:bg-gray-700 flex-shrink-0"/>
 
         {/* Chief complaint + diagnosis chips */}
-        <div className="flex-1 min-w-0">
+        <div className="order-last basis-full md:order-none md:flex-1 min-w-0">
           <p className="text-sm font-semibold text-gray-900 dark:text-white truncate">
             {visit.chiefComplaint || <span className="italic font-normal text-gray-400 dark:text-gray-500">No chief complaint</span>}
           </p>
@@ -268,7 +269,7 @@ function VisitCard({ visit, onUpdate, onDelete, patientId, patientName, linkedIn
         )}
 
         {/* Actions — stop propagation so they don't toggle expand */}
-        <div className="flex-shrink-0 flex items-center gap-0.5" onClick={e => e.stopPropagation()}>
+        <div className="ml-auto flex-shrink-0 flex items-center gap-0.5 max-sm:[&>button]:p-2.5" onClick={e => e.stopPropagation()}>
           {!doctor?.viewOnly && (
             <button onClick={openEdit} title="Edit visit"
               className="p-1.5 text-gray-400 hover:text-primary-600 dark:hover:text-primary-400 hover:bg-primary-50 dark:hover:bg-primary-900/20 rounded-lg transition-colors">
@@ -304,7 +305,7 @@ function VisitCard({ visit, onUpdate, onDelete, patientId, patientName, linkedIn
           {hasVitals && (
             <div>
               <p className="text-xs font-semibold text-gray-400 dark:text-gray-500 uppercase tracking-wide mb-2">Vital Signs</p>
-              <div className="grid grid-cols-3 sm:grid-cols-6 gap-3 bg-gray-50 dark:bg-gray-700/50 rounded-xl p-3">
+              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-3 bg-gray-50 dark:bg-gray-700/50 rounded-xl p-3">
                 {Object.entries(visit.examination.vitalSigns).map(([k, v]) => v ? (
                   <div key={k}>
                     <p className="text-xs text-gray-400 dark:text-gray-500">{k.replace(/([A-Z])/g, ' $1').trim()}</p>
@@ -387,7 +388,7 @@ function VisitCard({ visit, onUpdate, onDelete, patientId, patientName, linkedIn
                 {editForm.diagnosis.map(d => (
                   <span key={d} className="inline-flex items-center gap-1 px-2.5 py-1 bg-teal-100 dark:bg-teal-900/30 text-teal-700 dark:text-teal-300 text-xs rounded-full font-medium">
                     {d}
-                    <button type="button" onClick={() => setEditForm(f => ({...f, diagnosis: f.diagnosis.filter(x => x !== d)}))} className="hover:text-red-500">×</button>
+                    <button type="button" onClick={() => setEditForm(f => ({...f, diagnosis: f.diagnosis.filter(x => x !== d)}))} className="shrink-0 max-sm:w-8 max-sm:h-8 hover:text-red-500">×</button>
                   </span>
                 ))}
               </div>
@@ -433,7 +434,7 @@ function VisitCard({ visit, onUpdate, onDelete, patientId, patientName, linkedIn
             {linkedInvoice && (
               <div className="rounded-xl border border-gray-200 dark:border-gray-700 p-4 space-y-3">
                 <p className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wide">Payment</p>
-                <div className="grid grid-cols-3 gap-3">
+                <div className="grid sm:grid-cols-3 gap-3">
                   <div>
                     <label className="form-label">Amount</label>
                     <input
@@ -521,10 +522,10 @@ function ProfileFollowUpRow({ entry, phone, router, doctor, onMarkDone }) {
   }
 
   return (
-    <div className={`flex items-center gap-4 px-4 py-3.5 group hover:bg-gray-50 dark:hover:bg-gray-700/30 transition-colors
+    <div className={`flex flex-col sm:flex-row items-start sm:items-center gap-3 sm:gap-4 px-4 py-3.5 group hover:bg-gray-50 dark:hover:bg-gray-700/30 transition-colors
       ${isOverdue ? 'border-l-4 border-red-400' : isToday ? 'border-l-4 border-orange-400' : ''}`}>
       <div className="flex-1 min-w-0">
-        <div className="flex items-center gap-2 mb-0.5">
+        <div className="flex flex-wrap items-center gap-2 mb-0.5">
           <p className="text-sm font-semibold text-gray-900 dark:text-white">{formatDate(entry.dueDate)}</p>
           <span className={`text-xs font-semibold px-2 py-0.5 rounded-full ${badgeBg}`}>{badge}</span>
           {entry.source === 'standalone' && (
@@ -558,13 +559,13 @@ function ProfileFollowUpRow({ entry, phone, router, doctor, onMarkDone }) {
 /* ─────────────── Collapsible Section wrapper ─────────────── */
 function Section({ title, subtitle, action, accentClass, className = '', children }) {
   return (
-    <div className={`bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700 shadow-sm overflow-hidden ${className}`}>
-      <div className={`flex items-center justify-between px-6 py-4 border-b border-gray-100 dark:border-gray-700 ${accentClass ? `border-l-4 ${accentClass} bg-gray-50/60 dark:bg-gray-700/30` : ''}`}>
+    <div className={`bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700 shadow-sm overflow-hidden [overflow-wrap:anywhere] ${className}`}>
+      <div className={`flex flex-wrap items-center justify-between gap-2 px-4 sm:px-6 py-4 border-b border-gray-100 dark:border-gray-700 ${accentClass ? `border-l-4 ${accentClass} bg-gray-50/60 dark:bg-gray-700/30` : ''}`}>
         <div className="flex items-center gap-2 min-w-0">
           <h3 className="font-semibold text-gray-900 dark:text-white">{title}</h3>
           {subtitle && <span className="text-xs text-gray-400 dark:text-gray-500 ml-1 hidden sm:inline">{subtitle}</span>}
         </div>
-        {action && <div className="flex-shrink-0 ml-3">{action}</div>}
+        {action && <div className="max-w-full">{action}</div>}
       </div>
       {children}
     </div>
@@ -1264,14 +1265,14 @@ export default function PatientProfilePage() {
 
       case 'personal':
         return (
-          <Section key="personal" title="Personal Details"><div className="p-6 space-y-4">
+          <Section key="personal" title="Personal Details"><div className="p-4 sm:p-6 space-y-4">
             <div className="grid grid-cols-2 gap-4">
               <InfoRow label="Date of Birth" value={patient.dateOfBirth} />
               <InfoRow label="National ID" value={patient.nationalId} />
               <InfoRow label="Registration Date" value={formatDate(registrationDay(patient))} />
               {patient.patientNumber && <InfoRow label="Patient / Case No." value={`#${patient.patientNumber}`} />}
             </div>
-            <div className="grid grid-cols-2 gap-4 pt-2 border-t border-gray-100 dark:border-gray-700">
+            <div className="grid sm:grid-cols-2 gap-4 pt-2 border-t border-gray-100 dark:border-gray-700">
               <InfoRow label="Phone" value={patient.phone} />
               <InfoRow label="Alt Phone" value={patient.alternatePhone} />
               <InfoRow label="Email" value={patient.email} />
@@ -1408,9 +1409,9 @@ export default function PatientProfilePage() {
 
       case 'generals':
         return (
-          <Section key="generals" title="Generals" subtitle="Constitutional symptoms"><div className="p-6">
+          <Section key="generals" title="Generals" subtitle="Constitutional symptoms"><div className="p-4 sm:p-6">
             <div className="border border-gray-100 dark:border-gray-700 rounded-xl overflow-hidden">
-              <table className="w-full">
+              <table className="w-full max-sm:block max-sm:[&_tbody]:block max-sm:[&_tr]:grid max-sm:[&_td]:w-full max-sm:[&_td]:py-1.5">
                 <tbody className="divide-y divide-gray-100 dark:divide-gray-700">
                   {[
                     ['appetite','Appetite'],['taste','Taste'],['thirst','Thirst'],['urine','Urine'],
@@ -1456,7 +1457,7 @@ export default function PatientProfilePage() {
                   </div>
                   {/* Sub-fields — only render if they have content */}
                   {(row.location || row.sensation || row.modality || row.concomitant) && (
-                    <div className="ml-9 grid grid-cols-2 sm:grid-cols-4 gap-x-4 gap-y-3">
+                    <div className="sm:ml-9 grid grid-cols-2 sm:grid-cols-4 gap-x-4 gap-y-3">
                       {[['Location','location'],['Sensation','sensation'],['Modality','modality'],['Concomitant','concomitant']].map(([label, key]) =>
                         row[key] ? (
                           <div key={key}>
@@ -1560,7 +1561,7 @@ export default function PatientProfilePage() {
     <AppLayout
       title="Patient Profile"
       action={
-        <div className="flex items-center gap-2 flex-wrap">
+        <div className="flex items-center gap-2 flex-wrap max-sm:w-full max-sm:[&>button]:flex-auto max-sm:[&>button]:justify-center max-sm:[&>button]:min-h-10">
           <button onClick={() => router.push('/patients')}
             className="text-sm font-medium text-gray-500 dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-200 px-2 py-1.5 transition-colors">
             ← Back
@@ -1603,13 +1604,13 @@ export default function PatientProfilePage() {
       }
     >
       {/* Profile header */}
-      <div className="bg-gradient-to-r from-primary-500 to-primary-700 rounded-2xl p-6 mb-6 text-white flex items-center gap-5">
-        <div className="w-16 h-16 bg-white/20 rounded-2xl flex items-center justify-center flex-shrink-0">
+      <div className="bg-gradient-to-r from-primary-500 to-primary-700 rounded-2xl p-4 sm:p-6 mb-4 sm:mb-6 text-white [overflow-wrap:anywhere] flex items-start sm:items-center gap-3 sm:gap-5">
+        <div className="hidden sm:flex w-16 h-16 bg-white/20 rounded-2xl items-center justify-center flex-shrink-0">
           <span className="text-white font-bold text-xl">{getPatientInitials(patient)}</span>
         </div>
-        <div className="flex-1">
-          <div className="flex items-center gap-3 flex-wrap">
-            <h2 className="text-2xl font-bold">{patient.firstName} {patient.lastName}</h2>
+        <div className="flex-1 min-w-0">
+          <div className="flex items-center gap-2 sm:gap-3 flex-wrap">
+            <h2 className="max-sm:basis-full text-xl sm:text-2xl font-bold">{patient.firstName} {patient.lastName}</h2>
             {fromCache && <span role="status" className="text-xs">Syncing record…</span>}
             <Badge label={patient.status} color={STATUS_COLORS[patient.status] ?? 'gray'} />
             {patient.patientNumber && (
@@ -1624,12 +1625,12 @@ export default function PatientProfilePage() {
               </span>
             )}
           </div>
-          <div className="flex flex-wrap gap-4 mt-2 text-primary-100 text-sm">
+          <div className="flex flex-wrap gap-x-4 gap-y-2 mt-2 text-primary-100 text-sm">
             {age != null && <span>{age} years old</span>}
             <span className="capitalize">{patient.gender}</span>
             {patient.bloodType && <span className="font-semibold text-white">{patient.bloodType}</span>}
             {patient.phone && (
-              <span className="flex items-center gap-1.5">
+              <span className="flex flex-wrap items-center gap-1.5">
                 📞 {patient.phone}
                 {patient.phone && (
                   <a href={buildWAUrl(patient.phone)} target="_blank" rel="noopener noreferrer"
@@ -1639,7 +1640,7 @@ export default function PatientProfilePage() {
                 )}
               </span>
             )}
-            {patient.email && <span>✉️ {patient.email}</span>}
+            {patient.email && <span className="flex gap-1"><span>✉️</span>{patient.email}</span>}
           </div>
         </div>
         <div className="hidden md:flex flex-col items-end gap-2 text-right text-sm text-primary-200">
@@ -1656,12 +1657,12 @@ export default function PatientProfilePage() {
       </div>
 
       {/* Tabs — receptionists only see Appointments and Billing */}
-      <div className="flex gap-1 mb-6 bg-gray-100 dark:bg-gray-700 p-1 rounded-xl w-fit overflow-x-auto">
+      <div className="flex flex-wrap gap-1 mb-4 sm:mb-6 bg-gray-100 dark:bg-gray-700 p-1 rounded-xl md:w-fit">
         {TABS.map((t, i) => {
           if (isReceptionist && (t === 'Overview' || t === 'Follow-ups' || t === 'Visits' || t === 'Documents')) return null
           return (
           <button key={t} onClick={() => setTab(i)}
-            className={`px-4 py-1.5 rounded-lg text-sm font-medium transition-colors whitespace-nowrap flex items-center gap-1.5
+            className={`max-md:flex-[1_0_28%] justify-center px-2 md:px-4 py-2 md:py-1.5 rounded-lg text-sm font-medium transition-colors whitespace-nowrap flex items-center gap-1.5
               ${tab === i ? 'bg-white dark:bg-gray-600 text-gray-900 dark:text-white shadow-sm' : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200'}`}>
             {t}
             {t === 'Follow-ups' && followUpDueCount > 0 && (
@@ -1779,7 +1780,7 @@ export default function PatientProfilePage() {
           ) : (
             <>
               {/* Summary row */}
-              <div className="grid grid-cols-4 gap-3">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                 {[
                   { label: 'Overdue',  count: overdueFollowUps.length,  color: 'text-red-600 dark:text-red-400',    bg: 'bg-red-50 dark:bg-red-900/20 border-red-100 dark:border-red-800' },
                   { label: 'Today',    count: todayFollowUps.length,    color: 'text-orange-600 dark:text-orange-400', bg: 'bg-orange-50 dark:bg-orange-900/20 border-orange-100 dark:border-orange-800' },
@@ -1850,7 +1851,7 @@ export default function PatientProfilePage() {
       {/* Tab 2: Visits */}
       {tab === 2 && (
         <div>
-          <div className="flex items-center justify-between mb-4">
+          <div className="flex flex-wrap gap-2 items-center justify-between mb-4">
             <h3 className="text-sm font-semibold text-gray-900 dark:text-white">Visit History</h3>
             {!doctor?.viewOnly && (
               <button onClick={() => setShowNoteModal(true)}
@@ -1865,14 +1866,14 @@ export default function PatientProfilePage() {
 
           {/* Draft visits */}
           {visits.filter(v => v.status === 'draft').map(draft => (
-            <div key={draft.id} className="mb-3 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-700 rounded-xl p-4 flex items-center gap-4">
+            <div key={draft.id} className="mb-3 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-700 rounded-xl p-4 flex flex-wrap items-center gap-4">
               <div className="w-8 h-8 bg-amber-100 dark:bg-amber-900/40 rounded-full flex items-center justify-center flex-shrink-0">
                 <svg className="w-4 h-4 text-amber-600 dark:text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/>
                 </svg>
               </div>
               <div className="flex-1 min-w-0">
-                <div className="flex items-center gap-2 mb-0.5">
+                <div className="flex flex-wrap items-center gap-2 mb-0.5">
                   <span className="text-xs font-semibold text-amber-700 dark:text-amber-400 bg-amber-100 dark:bg-amber-900/50 px-2 py-0.5 rounded-full">Draft</span>
                   <p className="text-sm font-semibold text-gray-900 dark:text-white truncate">
                     {draft.chiefComplaint || 'Untitled visit'}
@@ -2014,8 +2015,8 @@ export default function PatientProfilePage() {
             <EmptyState title="No appointments" description="This patient has no appointments scheduled."
               action={() => router.push(`/appointments/new?patientId=${id}`)} actionLabel="Schedule Appointment"/>
           ) : (
-            <div className="bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700 shadow-sm overflow-hidden">
-              <table className="w-full">
+            <div className="bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700 shadow-sm overflow-x-auto">
+              <table className={`${styles.cards} w-full`}>
                 <thead>
                   <tr className="border-b border-gray-100 dark:border-gray-700 bg-gray-50/50 dark:bg-gray-700/30">
                     {['Date & Time', 'Type', 'Reason', 'Status'].map(h => (
@@ -2026,10 +2027,10 @@ export default function PatientProfilePage() {
                 <tbody className="divide-y divide-gray-50 dark:divide-gray-700">
                   {appointments.map(appt => (
                     <tr key={appt.id} className="hover:bg-gray-50/50 dark:hover:bg-gray-700/30 transition-colors">
-                      <td className="px-4 py-3 pl-6 text-sm font-medium text-gray-900 dark:text-white">{appt.date} {appt.time}</td>
-                      <td className="px-4 py-3 text-sm text-gray-600 dark:text-gray-300 capitalize">{appt.type?.replace('_', ' ')}</td>
-                      <td className="px-4 py-3 text-sm text-gray-600 dark:text-gray-300">{appt.reason || '—'}</td>
-                      <td className="px-4 py-3"><Badge label={appt.status} color={APPT_COLORS[appt.status] ?? 'gray'}/></td>
+                      <td data-label="Date & Time" className="px-4 py-3 pl-6 text-sm font-medium text-gray-900 dark:text-white">{appt.date} {appt.time}</td>
+                      <td data-label="Type" className="px-4 py-3 text-sm text-gray-600 dark:text-gray-300 capitalize">{appt.type?.replace('_', ' ')}</td>
+                      <td data-label="Reason" className="px-4 py-3 text-sm text-gray-600 dark:text-gray-300">{appt.reason || '—'}</td>
+                      <td data-label="Status" className="px-4 py-3"><Badge label={appt.status} color={APPT_COLORS[appt.status] ?? 'gray'}/></td>
                     </tr>
                   ))}
                 </tbody>
@@ -2071,8 +2072,8 @@ export default function PatientProfilePage() {
             <EmptyState title="No invoices" description={isReceptionist ? "You haven't created any invoices for this patient yet." : "No billing history for this patient."}
               action={!doctor?.viewOnly ? () => router.push(`/billing/new?patientId=${id}`) : undefined} actionLabel="Create Invoice"/>
           ) : (
-            <div className="bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700 shadow-sm overflow-hidden">
-              <table className="w-full">
+            <div className="bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700 shadow-sm overflow-x-auto">
+              <table className={`${styles.cards} w-full`}>
                 <thead>
                   <tr className="border-b border-gray-100 dark:border-gray-700 bg-gray-50/50 dark:bg-gray-700/30">
                     {['Invoice #', 'Date', 'Description', 'Method', 'Amount', 'Status', 'Actions'].map(h => (
@@ -2083,19 +2084,19 @@ export default function PatientProfilePage() {
                 <tbody className="divide-y divide-gray-50 dark:divide-gray-700">
                   {visibleInvoices.map(inv => (
                     <tr key={inv.id} className="hover:bg-gray-50/50 dark:hover:bg-gray-700/30 transition-colors">
-                      <td className="px-4 py-3 pl-6 text-sm font-semibold text-primary-600 dark:text-primary-400">{inv.invoiceNumber || '—'}</td>
-                      <td className="px-4 py-3 text-sm text-gray-600 dark:text-gray-300">{formatDate(inv.issueDate)}</td>
-                      <td className="px-4 py-3 text-sm text-gray-600 dark:text-gray-300 max-w-[180px] truncate">
+                      <td data-label="Invoice #" className="px-4 py-3 pl-6 text-sm font-semibold text-primary-600 dark:text-primary-400">{inv.invoiceNumber || '—'}</td>
+                      <td data-label="Date" className="px-4 py-3 text-sm text-gray-600 dark:text-gray-300">{formatDate(inv.issueDate)}</td>
+                      <td data-label="Description" className="px-4 py-3 text-sm text-gray-600 dark:text-gray-300 lg:max-w-[180px] lg:truncate">
                         {inv.lineItems?.[0]?.description || '—'}
                         {inv.lineItems?.length > 1 && <span className="text-gray-400 ml-1">+{inv.lineItems.length - 1}</span>}
                       </td>
-                      <td className="px-4 py-3 text-sm text-gray-600 dark:text-gray-300 capitalize">{inv.paymentMethod?.replace('_',' ') || '—'}</td>
-                      <td className="px-4 py-3 text-sm font-semibold text-gray-900 dark:text-white">{formatCurrency(inv.total)}</td>
-                      <td className="px-4 py-3">
+                      <td data-label="Method" className="px-4 py-3 text-sm text-gray-600 dark:text-gray-300 capitalize">{inv.paymentMethod?.replace('_',' ') || '—'}</td>
+                      <td data-label="Amount" className="px-4 py-3 text-sm font-semibold text-gray-900 dark:text-white">{formatCurrency(inv.total)}</td>
+                      <td data-label="Status" className="px-4 py-3">
                         <Badge label={billingStatuses.find(s => s.value === inv.status)?.label ?? inv.status} color={INV_COLORS[inv.status] ?? 'gray'}/>
                       </td>
-                      <td className="px-4 py-3">
-                        <div className="flex items-center gap-2">
+                      <td className={`${styles.full} px-4 py-3`}>
+                        <div className="flex flex-wrap items-center gap-2 max-lg:justify-between max-lg:[&>*]:py-2">
                           {!doctor?.viewOnly && inv.status !== 'paid' && inv.status !== 'cancelled' && (
                             <button onClick={() => { setPayModal(inv); setPayMethod('cash'); setPayCollectedBy(isReceptionist ? 'receptionist' : 'doctor') }}
                               className="text-xs font-medium text-green-600 dark:text-green-400 hover:underline transition-colors">
@@ -2132,7 +2133,7 @@ export default function PatientProfilePage() {
                   ))}
                 </tbody>
               </table>
-              <div className="px-4 py-3 border-t border-gray-100 dark:border-gray-700 bg-gray-50/50 dark:bg-gray-700/30 flex items-center justify-between">
+              <div className="px-4 py-3 border-t border-gray-100 dark:border-gray-700 bg-gray-50/50 dark:bg-gray-700/30 flex flex-wrap gap-2 items-center justify-between">
                 <span className="text-xs text-gray-500 dark:text-gray-400">
                   {visibleInvoices.filter(i => i.status === 'paid').length} paid · {visibleInvoices.filter(i => i.status !== 'paid' && i.status !== 'cancelled').length} pending
                 </span>
